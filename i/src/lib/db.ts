@@ -1,6 +1,7 @@
-// 双模数据层：
-// - 设置了 TURSO_DATABASE_URL → 云端 SQLite（生产环境 + 手机/PC/Mac 多端同一数据库）
-// - 否则 → 本地 node:sqlite（data/i.db，开发用，零配置）
+// 数据层（node:sqlite 为主）：
+// - 设置了 DB_PATH → SQLite 文件写在该路径（云托管挂持久卷用，例如 /data/i.db）
+// - 设置了 TURSO_DATABASE_URL → 云端 SQLite（旧 Vercel 部署兼容）
+// - 否则 → 本地 data/i.db（开发用，零配置）
 // 统一异步 API：dbGet / dbAll / dbRun，调用方无感切换。
 
 import type { DatabaseSync } from "node:sqlite";
@@ -180,6 +181,7 @@ type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
 
 const useTurso = !!process.env.TURSO_DATABASE_URL;
+const dbPath = process.env.DB_PATH || ""; // 云托管持久卷路径，例如 /data/i.db
 
 let local: DatabaseSync | null = null;
 let remote: Client | null = null;
@@ -210,9 +212,18 @@ async function init(): Promise<void> {
     const { DatabaseSync } = await import("node:sqlite");
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const dataDir = path.join(process.cwd(), "data");
-    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
-    local = new DatabaseSync(path.join(dataDir, "i.db"));
+    let file: string;
+    if (dbPath) {
+      // 云托管：写持久卷，目录不存在则创建
+      file = dbPath;
+      const dir = path.dirname(file);
+      if (dir && !fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    } else {
+      const dataDir = path.join(process.cwd(), "data");
+      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+      file = path.join(dataDir, "i.db");
+    }
+    local = new DatabaseSync(file);
   }
   await exec(SCHEMA);
   for (const sql of MIGRATIONS) {
