@@ -9,7 +9,7 @@ import { safeJson, strField, jsonErr } from "@/lib/http";
 export async function GET() {
   try {
     const rows = await dbAll<{ key: string; done: number }>(
-      "SELECT key, done FROM me_flags",
+      "SELECT `key`, done FROM me_flags",
     );
     const map: Record<string, boolean> = {};
     for (const r of rows) map[r.key] = !!r.done;
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest) {
   const done = body.done ? 1 : 0;
   try {
     await dbRun(
-      `INSERT INTO me_flags (key, done, updated_at)
+      `INSERT INTO me_flags (\`key\`, done, updated_at)
        VALUES (?, ?, datetime('now', 'localtime'))
-       ON CONFLICT(key) DO UPDATE SET
+       ON CONFLICT(\`key\`) DO UPDATE SET
          done = excluded.done,
          updated_at = excluded.updated_at`,
       key,

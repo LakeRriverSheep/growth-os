@@ -1,77 +1,81 @@
-# 国内部署指南：微信云托管（CloudBase Run）
+# 国内部署指南：微信云托管 + MySQL
 
-目标：把「I」从 Vercel + Turso 迁到国内，打开和加载都快很多，手机/电脑/平板共用一个库。
+目标：把「I」迁到国内，打开快、数据永久保存。
 
-## 已就绪的代码改动
+## 架构
+
+- **应用**：微信云托管（Dockerfile 部署，GitHub 仓库 `LakeRiverSheep/growth-os`，代码目录 `i`）
+- **数据库**：微信云托管自带 MySQL（Serverless，数据永久保存，不随容器重启丢失）
+
+> 为什么不用 SQLite：微信云托管「容器不支持持久化存储」，SQLite 文件存在容器里会随扩缩容/重启丢失。MySQL 是云托管唯一持久化的关系数据库。
+
+## 已就绪的代码
 
 | 文件 | 作用 |
 |---|---|
-| `src/lib/db.ts` | 新增 `DB_PATH` 环境变量：指向持久卷上的 SQLite 文件 |
-| `next.config.ts` | 开启 `output: "standalone"`（云托管部署必需） |
-| `Dockerfile` | 多阶段构建，node:22，数据写 `/data/i.db` |
-| `.dockerignore` | 排除 node_modules/.next/data 等 |
-| `scripts/export-from-turso.mjs` | 从 Turso 导出数据到本地 SQLite |
+| `src/lib/db.ts` | 三模数据层：MySQL（生产）/ Turso（旧）/ 本地 SQLite（开发），业务代码无感切换 |
+| `Dockerfile` | 多阶段构建，node:22，`output: standalone` |
+| `scripts/import-to-mysql.mjs` | 本地 SQLite → MySQL 数据迁移 |
+| `scripts/export-from-turso.mjs` | Turso → 本地 SQLite 导出 |
 
-## 你要在控制台做的（约 30 分钟）
+## 部署步骤（约 20 分钟）
 
-### 第 1 步：开通微信云托管（5 分钟）
+### 1. 开通 MySQL（5 分钟）
 
-1. 打开 https://cloud.weixin.qq.com/cloudrun（或微信开发者工具里的「云开发」）
-2. 注册/登录，开通「云托管」，选个地域（**广州**，离你最近）
-3. 按提示实名（微信扫码即可，个人主体即可）
+1. 云托管控制台 → 左侧「MySQL」→ 首次进入弹窗，**输入数据库密码**，确定开通
+2. 等几分钟开通完成
 
-### 第 2 步：创建服务 + 部署（10 分钟）
+### 2. 建账号 + 开直连（5 分钟）
 
-1. 云托管 → 新建服务，名字随意（如 `i-app`）
-2. 部署方式选 **「从代码仓库 / 本地代码」**，把本仓库 `i/` 目录推上去
-   - 或者用 **Dockerfile** 方式：直接把 `i/` 目录上传，云托管识别到 Dockerfile 自动构建
-3. 构建成功后，云托管给你一个默认访问域名（`xxx.wxcloudrun.com` 之类）
-4. 打开这个域名 → 首页能加载 = 成功
+1. MySQL 页面 →「账号管理」→ 新建账号（或直接用 root）
+   - 账号名：如 `i`（或 `root`）
+   - 主机：填 `%`（允许所有 IP）
+   - 权限：全部
+   - 密码：记牢
+2. MySQL 页面 →「直连服务」→ 开启，拿到**内网地址**（形如 `xxx.mysql.tencentcdb.com`）
 
-> ⚠️ 第一次访问可能因为没挂持久卷，数据存容器内（重启就丢）。先做第 3 步再正式用。
+### 3. 配环境变量 + 重新部署（5 分钟）
 
-### 第 3 步：挂持久卷（关键，5 分钟）
+回到云托管服务 `i` →「服务设置」→「环境变量」，新增：
 
-1. 云托管服务 → 「存储」→ 挂载 CFS（云文件存储）或「数据卷」
-2. 挂载路径填 **`/data`**（和 Dockerfile 里的 `DB_PATH=/data/i.db` 对应）
-3. 重新部署，之后数据就落盘了，容器重启/更新都不丢
+| 变量 | 值 |
+|---|---|
+| `MYSQL_HOST` | 内网地址（去掉端口，如 `xxx.mysql.tencentcdb.com`） |
+| `MYSQL_PORT` | `3306` |
+| `MYSQL_USER` | 账号名（如 `i`） |
+| `MYSQL_PASSWORD` | 密码 |
+| `MYSQL_DATABASE` | 数据库名（开通时系统默认，通常是和账号相关，需在「数据库管理」里确认） |
 
-### 第 4 步：迁数据（可选但建议，10 分钟）
+保存后**重新部署**（点「发布」触发新版本）。部署后应用自动连 MySQL 并建表。
 
-如果你有数据在旧站（Turso），需要迁过来：
+### 4. 迁数据（可选，5 分钟）
 
-1. 在 Vercel 控制台 → 项目 Settings → Environment Variables，找到 `TURSO_DATABASE_URL` 和 `TURSO_AUTH_TOKEN`
-2. 本地运行导出脚本：
-   ```bash
-   cd i
-   TURSO_DATABASE_URL=libsql://xxx TURSO_AUTH_TOKEN=xxx node scripts/export-from-turso.mjs
-   ```
-   会生成 `data/i-exported.db`
-3. 把这个文件上传到云托管持久卷的 `/data/` 目录，重命名为 `i.db`（或改 `DB_PATH` 环境变量指向它）
-4. 重新部署，数据就在了
+如果你有旧数据（本地 `data/i-exported.db`），本地跑：
 
-> 如果你旧站本来就没多少数据（本地测试过基本是空的），这步可以跳过，直接用新库重新开始。
+```bash
+cd i
+MYSQL_HOST=xxx.mysql.tencentcdb.com MYSQL_PORT=3306 \
+MYSQL_USER=xxx MYSQL_PASSWORD=xxx MYSQL_DATABASE=xxx \
+node scripts/import-to-mysql.mjs
+```
 
-### 第 5 步：绑正式域名（可选，需备案）
+> 注意：内网地址可能本地连不上（仅云托管环境内可达）。若连不上，需在 MySQL「网络信息」里临时开「外网地址」，导入后再关。
 
-- 云托管默认域名能用，但通常较丑、且可能限流
-- 想用自己域名（如 `i.你的域名.com`）：需要先 **ICP 备案**（约 2-4 周，免费）
-- 备案通过后，在云托管「域名管理」绑定，再配 HTTPS 证书
+## 环境变量总表
 
-## 环境变量（云托管控制台里配）
-
-| 变量 | 值 | 说明 |
+| 变量 | 必填 | 说明 |
 |---|---|---|
-| `DB_PATH` | `/data/i.db` | 已在 Dockerfile 里写死，通常不用再配 |
-| `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` | 按需 | AI 功能用，不配则模板降级 |
+| `MYSQL_HOST` | 生产必填 | MySQL 内网地址 |
+| `MYSQL_PORT` | 默认 3306 | MySQL 端口 |
+| `MYSQL_USER` | 生产必填 | 数据库账号 |
+| `MYSQL_PASSWORD` | 生产必填 | 数据库密码 |
+| `MYSQL_DATABASE` | 生产必填 | 数据库名 |
+| `DEEPSEEK_API_KEY` | 否 | AI 计划（不填走模板降级） |
+| `AI_PROVIDER` / `AI_API_KEY` / `AI_MODEL` | 否 | 多模态 AI（周记录图片识别） |
 
 ## 常见问题
 
-- **加载还是慢？** 云托管按量付费，冷启动第一次可能慢几秒，之后快。可选「常驻实例」避免冷启动（加钱）。
-- **手机上能访问吗？** 能，国内直连，比 Vercel 快一个量级。
-- **免费吗？** 云托管有免费额度，个人低流量基本不花钱；CFS 存储几块钱/月。
-
-## 备注
-
-- 当前代码保留了 Turso 双模兼容，随时可以退回 Vercel 部署，不影响。
-- `node:sqlite` 需要 Node 22+，Dockerfile 已用 node:22-alpine，别改成 node:20。
+- **冷启动慢？** 实例副本数最小值设 0 时，半小时无请求缩容到 0，下次访问冷启动几秒。可设最小值 1 常驻（加钱）。
+- **本地连不上 MySQL 内网地址？** 内网地址仅云托管环境可达。本地调试需开「外网地址」或直接部署后测试。
+- **数据库名是什么？** 开通 MySQL 后，在「数据库管理」页能看到默认创建的数据库名（通常跟账号相关）。
+- **默认域名有效期**：云托管默认域名 `xxx.sh.run.tcloudbase.com` 有有效期，到期点「续期」；长期用需绑自己域名（ICP 备案）。

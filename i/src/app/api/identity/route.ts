@@ -37,7 +37,7 @@ function sanitize(v: unknown): Identity {
 
 export async function GET() {
   try {
-    const row = await dbGet<Row>("SELECT data FROM identity WHERE key = ?", KEY);
+    const row = await dbGet<Row>("SELECT data FROM identity WHERE `key` = ?", KEY);
     if (row?.data) {
       try {
         const parsed = JSON.parse(row.data as string);
@@ -58,9 +58,9 @@ export async function POST(req: NextRequest) {
   const data = sanitize(body);
   try {
     await dbRun(
-      `INSERT INTO identity (key, data, updated_at)
+      `INSERT INTO identity (\`key\`, data, updated_at)
        VALUES (?, ?, datetime('now', 'localtime'))
-       ON CONFLICT(key) DO UPDATE SET
+       ON CONFLICT(\`key\`) DO UPDATE SET
          data = excluded.data,
          updated_at = excluded.updated_at`,
       KEY,

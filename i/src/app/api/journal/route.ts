@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   const e = readEntry(body);
   if (!e) return jsonErr("请填写文字或图片");
   try {
-    await dbRun(
+    const id = await dbRun(
       "INSERT INTO journal_entries (date, kind, title, body, images, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))",
       e.date,
       e.kind,
@@ -90,8 +90,7 @@ export async function POST(req: NextRequest) {
       e.body,
       JSON.stringify(e.images),
     );
-    const row = await dbAll<Row>("SELECT last_insert_rowid() AS id");
-    return NextResponse.json({ ok: true, id: Number(row[0]?.id ?? 0) });
+    return NextResponse.json({ ok: true, id });
   } catch {
     return jsonErr("保存记录失败", 500);
   }

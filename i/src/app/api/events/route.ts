@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
   const ev = readEvent(body);
   if (!ev) return jsonErr("请填写标题和合法的日期、时间");
   try {
-    await dbRun(
+    const id = await dbRun(
       "INSERT INTO events (date, start, end, title, kind, note, weekly, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))",
       ev.date,
       ev.start,
@@ -96,8 +96,7 @@ export async function POST(req: NextRequest) {
       ev.note,
       ev.weekly,
     );
-    const row = await dbAll<Row>("SELECT last_insert_rowid() AS id");
-    return NextResponse.json({ ok: true, id: Number(row[0]?.id ?? 0) });
+    return NextResponse.json({ ok: true, id });
   } catch {
     return jsonErr("保存日程失败，请稍后重试", 500);
   }
