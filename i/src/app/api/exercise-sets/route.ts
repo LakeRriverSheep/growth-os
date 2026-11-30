@@ -21,6 +21,23 @@ type SetRow = {
 
 export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date") ?? "";
+  const from = req.nextUrl.searchParams.get("from") ?? "";
+  const to = req.nextUrl.searchParams.get("to") ?? "";
+
+  // 周视图：?from=YYYY-MM-DD&to=YYYY-MM-DD（含首尾），一次性拉整周
+  if (isDateStr(from) && isDateStr(to)) {
+    try {
+      const rows = await dbAll<SetRow>(
+        "SELECT id, date, exercise_name, weight, reps, rest_sec, done_at FROM exercise_sets WHERE date >= ? AND date <= ? ORDER BY date ASC, id ASC",
+        from,
+        to,
+      );
+      return NextResponse.json(rows);
+    } catch {
+      return jsonErr("读取训练组失败", 500);
+    }
+  }
+
   if (!isDateStr(date)) return jsonErr("date 必填，格式应为 YYYY-MM-DD");
   try {
     const rows = await dbAll<SetRow>(

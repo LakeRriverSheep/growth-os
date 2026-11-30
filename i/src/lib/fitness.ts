@@ -99,7 +99,34 @@ export type Move = {
   cue: string;
   popularity: number;
   difficulty: "初级" | "中级" | "高级";
+  /** 部位归类（用于「部位 → 动作」两级选择）：胸/肩/背/腿/腹/手臂/核心 */
+  part?: PartKey;
 };
+
+export type PartKey = "胸" | "肩" | "背" | "腿" | "腹" | "手臂" | "核心";
+
+export const PARTS: PartKey[] = ["胸", "肩", "背", "腿", "腹", "手臂", "核心"];
+
+// 根据 muscle 文本推断部位（覆盖动作库里的 muscle 写法）
+// muscle 形如 "主肌群 · 辅助肌群"，只取「 · 」前的主肌群判断，避免被"二头/三头"等辅助词干扰
+function inferPart(name: string, muscle: string): PartKey {
+  const primary = muscle.split("·")[0].trim();
+
+  // 腹（卷腹 / 悬垂举腿 / 健腹轮等）
+  if (/腹/.test(primary)) return "腹";
+  // 手臂（孤立二头/三头/前臂）
+  if (/二头|三头|前臂|手臂/.test(primary)) return "手臂";
+  // 背（背阔 / 竖脊 / 斜方 / 大圆 及划船下拉类）
+  if (/背|斜方|竖脊|大圆/.test(primary)) return "背";
+  // 腿（股四头 / 腘绳 / 臀 / 后链 / 小腿）
+  if (/股四头|腘绳|臀|后链|小腿|腿/.test(primary)) return "腿";
+  // 肩（中束 / 前束 / 后束 / 肩）
+  if (/束|肩/.test(primary)) return "肩";
+  // 胸（胸 / 前锯 / 上胸 / 下胸 / 中胸 / 胸内侧）
+  if (/胸|前锯/.test(primary)) return "胸";
+  // 核心（核心 / 核心深层 / 核心侧面 / 核心·心肺 等）
+  return "核心";
+}
 
 const LIB: Record<string, Move[]> = {
   "杠铃": [
@@ -199,8 +226,8 @@ const LIB: Record<string, Move[]> = {
     { name: "引体向上（弹力带辅助）", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "带绕单杠脚踩，新手起步动作", popularity: 8, difficulty: "初级" },
     { name: "双杠臂屈伸（胸）", pattern: "推", muscle: "下胸 · 三头", compound: true, cue: "身体前倾 15-20°，下沉至肘 90°", popularity: 9, difficulty: "中级" },
     { name: "双杠臂屈伸（三头）", pattern: "推", muscle: "三头", compound: true, cue: "躯干直立，重点刺激三头", popularity: 7, difficulty: "中级" },
-    { name: "悬垂举腿", pattern: "核心", muscle: "核心", compound: false, cue: "不摆动，骨盆后倾卷腿", popularity: 7, difficulty: "中级" },
-    { name: "悬垂卷腹", pattern: "核心", muscle: "核心", compound: false, cue: "屈髋卷腹，不甩腿", popularity: 6, difficulty: "中级" },
+    { name: "悬垂举腿", pattern: "核心", muscle: "核心", part: "腹", compound: false, cue: "不摆动，骨盆后倾卷腿", popularity: 7, difficulty: "中级" },
+    { name: "悬垂卷腹", pattern: "核心", muscle: "核心", part: "腹", compound: false, cue: "屈髋卷腹，不甩腿", popularity: 6, difficulty: "中级" },
   ],
   "徒手": [
     { name: "俯卧撑", pattern: "推", muscle: "胸 · 三头", compound: true, cue: "身体一条线，胸贴近地面", popularity: 8, difficulty: "初级" },
@@ -222,8 +249,8 @@ const LIB: Record<string, Move[]> = {
     { name: "死虫式（Dead Bug）", pattern: "核心", muscle: "核心深层", compound: false, cue: "仰卧，对侧手脚同时伸展，腰不贴地", popularity: 6, difficulty: "初级" },
     { name: "鸟狗式（Bird Dog）", pattern: "核心", muscle: "核心 · 下背", compound: false, cue: "四点跪姿，对侧手脚同时伸直", popularity: 5, difficulty: "初级" },
     { name: "V 字坐姿", pattern: "核心", muscle: "腹直肌 · 下腹", compound: false, cue: "坐姿抬腿抬上身呈 V 字", popularity: 5, difficulty: "中级" },
-    { name: "俄罗斯转体", pattern: "核心", muscle: "核心侧面", compound: false, cue: "坐姿屈膝，左右转体触地", popularity: 6, difficulty: "初级" },
-    { name: "健腹轮", pattern: "核心", muscle: "核心 · 前锯", compound: true, cue: "膝跪地，前滚至身体接近水平再收回", popularity: 7, difficulty: "高级" },
+    { name: "俄罗斯转体", pattern: "核心", muscle: "核心侧面", part: "腹", compound: false, cue: "坐姿屈膝，左右转体触地", popularity: 6, difficulty: "初级" },
+    { name: "健腹轮", pattern: "核心", muscle: "核心 · 前锯", part: "腹", compound: true, cue: "膝跪地，前滚至身体接近水平再收回", popularity: 7, difficulty: "高级" },
   ],
 };
 
@@ -977,6 +1004,27 @@ export function listAllMoves(): Move[] {
 
 export function movesByEquipment(): Record<string, Move[]> {
   return LIB;
+}
+
+// 按部位分组（「部位 → 动作」两级选择用），组内按热度降序
+export function movesByPart(): Record<PartKey, Move[]> {
+  const map: Record<PartKey, Move[]> = {
+    胸: [],
+    肩: [],
+    背: [],
+    腿: [],
+    腹: [],
+    手臂: [],
+    核心: [],
+  };
+  for (const m of listAllMoves()) {
+    const part = m.part ?? inferPart(m.name, m.muscle);
+    map[part].push({ ...m, part });
+  }
+  for (const p of PARTS) {
+    map[p].sort((a, b) => b.popularity - a.popularity);
+  }
+  return map;
 }
 
 export const ALL_PARTS = Object.keys(PART_MUSCLES);
