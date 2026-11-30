@@ -72,9 +72,9 @@ export default function MealLogView({
   const pendingFiles = useRef<File[]>([]);
 
   return (
-    <main className="w-full px-4 pb-16 pt-4 sm:px-6">
+    <main className="flex min-h-[100dvh] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
       {/* 周切换 */}
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex shrink-0 items-center justify-between">
         <button
           onClick={() => shift(-1)}
           className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
@@ -107,8 +107,8 @@ export default function MealLogView({
       {loading ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : (
-        /* 横向 7 天 */
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        /* 横向 7 天：卡片固定大宽，超出左右滑动；每张卡片撑满高度 */
+        <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-4">
           {days.map((date) => (
             <DayColumn
               key={date}
@@ -169,7 +169,7 @@ function DayColumn({
   const isToday = date === today;
   return (
     <div
-      className={`w-44 shrink-0 rounded-2xl border p-2 ${
+      className={`flex w-72 shrink-0 flex-col rounded-2xl border p-2.5 sm:w-80 ${
         isToday ? "border-amber-500/50 bg-zinc-900/60" : "border-zinc-800 bg-zinc-900/30"
       }`}
     >
@@ -177,7 +177,7 @@ function DayColumn({
         <p className="text-sm font-semibold">{weekdayCn(date)}</p>
         <p className="text-xs text-zinc-500">{monthDayCn(date)}</p>
       </div>
-      <div className="space-y-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
         {MEAL_KEYS.map((meal, i) => {
           const log = logs[i];
           const isDragOver =
@@ -196,15 +196,15 @@ function DayColumn({
                 onDropFiles(meal, e.dataTransfer.files);
               }}
               onClick={() => onEdit(meal)}
-              className={`cursor-pointer rounded-xl border p-1.5 transition-colors ${
+              className={`flex min-h-0 flex-1 cursor-pointer flex-col overflow-hidden rounded-xl border p-1.5 transition-colors ${
                 isDragOver
                   ? "border-amber-400 bg-amber-500/10"
                   : "border-zinc-800 bg-zinc-950/40 hover:border-zinc-600"
               }`}
             >
-              <p className="px-0.5 text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
+              <p className="shrink-0 px-0.5 text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
               {log && log.images.length > 0 ? (
-                <div className="mt-1 space-y-1">
+                <div className="mt-1 min-h-0 flex-1 space-y-1 overflow-y-auto">
                   {log.images.map((img, idx) => (
                     <img
                       key={idx}
@@ -219,7 +219,7 @@ function DayColumn({
                 <p className="mt-1 px-0.5 text-[11px] text-zinc-600">拖图或点此记录</p>
               )}
               {log?.note && (
-                <p className="mt-1 line-clamp-2 px-0.5 text-[11px] leading-4 text-zinc-400">
+                <p className="mt-1 shrink-0 line-clamp-3 px-0.5 text-[11px] leading-4 text-zinc-400">
                   {log.note}
                 </p>
               )}
