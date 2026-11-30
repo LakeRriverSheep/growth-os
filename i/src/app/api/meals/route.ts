@@ -9,13 +9,13 @@ import { isMealKey, type MealLog, type MealKey } from "@/lib/meals";
 // DELETE /api/meals?id=1 → { ok }
 
 const MAX_IMAGES = 9;
-const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 单图 20MB（原图直传，base64 约 ×1.37）
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 单图 3MB（前端已压缩到 3MB 内，后端兜底拦截）
 
 function parseImages(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
   return v
     .filter((x): x is string => typeof x === "string" && x.startsWith("data:image/"))
-    .filter((x) => x.length <= MAX_IMAGE_SIZE * 1.4)
+    .filter((x) => x.length <= MAX_IMAGE_SIZE)
     .slice(0, MAX_IMAGES);
 }
 

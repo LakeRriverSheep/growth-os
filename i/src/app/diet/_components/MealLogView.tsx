@@ -4,7 +4,7 @@ import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date"
 import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals";
 
 const MAX_IMAGES = 9;
-const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20MB 原图
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 单图上限 3MB（上传时自动压缩，超过就压到 3MB 内）
 
 export default function MealLogView({
   today,
@@ -231,6 +231,70 @@ function DayColumn({
   );
 }
 
+/** 把图片文件压到指定字节上限内，返回 dataURL。
+ *  优先降 JPEG 质量（0.92 → 0.5），仍超就等比缩小尺寸，直到 base64 长度 ≤ limit。 */
+async function compressToLimit(file: File, limit = MAX_IMAGE_SIZE): Promise<string> {
+  // 先按原文件读 dataURL，若已达标直接返回（小图不用压）
+  const originalUrl = await readAsDataURL(file);
+  if (originalUrl.length <= limit) return originalUrl;
+
+  // 加载为 Image，走 canvas 压缩
+  const img = await loadImage(originalUrl);
+  let { width, height } = img;
+  // 超大图先缩到长边 2560，避免 canvas 内存爆炸
+  const MAX_EDGE = 2560;
+  if (width > MAX_EDGE || height > MAX_EDGE) {
+    const r = MAX_EDGE / Math.max(width, height);
+    width = Math.round(width * r);
+    height = Math.round(height * r);
+  }
+
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return originalUrl; // 拿不到 canvas 就退回原图（可能仍超，交给后端报错）
+
+  // 从高到底尝试质量，仍超则每次缩小 0.85 倍尺寸
+  const qualities = [0.92, 0.85, 0.78, 0.7, 0.6, 0.5];
+  let curW = width;
+  let curH = height;
+
+  for (let round = 0; round < 8; round++) {
+    const quality = qualities[Math.min(round, qualities.length - 1)];
+    canvas.width = curW;
+    canvas.height = curH;
+    ctx.drawImage(img, 0, 0, curW, curH);
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length <= limit) return url;
+    // 仍超：这一轮先降尺寸（从第二轮起每次 0.8 倍）
+    curW = Math.round(curW * 0.8);
+    curH = Math.round(curH * 0.8);
+    if (curW < 32 || curH < 32) break;
+  }
+  // 极罕见仍超：给最小的
+  canvas.width = curW;
+  canvas.height = curH;
+  ctx.drawImage(img, 0, 0, curW, curH);
+  return canvas.toDataURL("image/jpeg", 0.4);
+}
+
+function readAsDataURL(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error("读取文件失败"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("图片解析失败"));
+    img.src = src;
+  });
+}
+
 function MealEditor({
   date,
   meal,
@@ -265,15 +329,13 @@ function MealEditor({
     const remaining = MAX_IMAGES - images.length;
     const picked = files.slice(0, remaining);
     for (const f of picked) {
-      if (f.size > MAX_IMAGE_SIZE) {
-        setError("单张图片不超过 20MB");
-        continue;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        setImages((prev) => [...prev, reader.result as string]);
-      };
-      reader.readAsDataURL(f);
+      void compressToLimit(f, MAX_IMAGE_SIZE)
+        .then((url) => {
+          setImages((prev) => [...prev, url]);
+        })
+        .catch(() => {
+          setError("图片处理失败，请换一张试试");
+        });
     }
   };
 
