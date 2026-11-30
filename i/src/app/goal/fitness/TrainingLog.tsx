@@ -15,8 +15,6 @@ type SetRow = {
   done_at: string;
 };
 
-type Draft = { w: string; r: string };
-
 const REST_PRESETS = [60, 90, 120, 180];
 
 function num(v: string): number {
@@ -70,30 +68,39 @@ export default function TrainingLog() {
   const [rows, setRows] = useState<SetRow[]>([]);
   const [loading, setLoading] = useState(true);
 
-  /** 已添加、还没做第一组的动作（存 localStorage，刷新后还在） */
+  /** 加了动作、还没加第一组的（存 localStorage，刷新不丢） */
   const [pending, setPending] = useState<string[]>([]);
 
-  /** 每个动作「下一组」的输入值；没填就沿用上一组 */
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-
-  const [newName, setNewName] = useState("");
   const [restSec, setRestSec] = useState(90);
+  /** 做完一组是否自动起休息倒计时；默认关 —— 补录时不该被打扰 */
+  const [autoRest, setAutoRest] = useState(false);
 
-  /** 正在走的休息：绑在哪个动作上 */
-  const [rest, setRest] = useState<{ name: string; endAt: number; total: number } | null>(null);
+  const [rest, setRest] = useState<{
+    rowId: number;
+    name: string;
+    endAt: number;
+    total: number;
+  } | null>(null);
   const [leftSec, setLeftSec] = useState(0);
+  const [hint, setHint] = useState<{ rowId: number; text: string } | null>(null);
 
-  /** 上一组完成的时间戳，用来算实际组间休息 */
   const doneAtRef = useRef<Record<string, number>>({});
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
-  const moves = useMemo(() => listAllMoves().map((m) => m.name), []);
+  const moveNames = useMemo(() => listAllMoves().map((m) => m.name), []);
 
-  // ---------- 日期 ----------
+  // ---------- 日期 / 偏好 ----------
   useEffect(() => {
     const d = todayYmd(new Date());
     setToday(d);
     setDate(d);
+    try {
+      setAutoRest(localStorage.getItem("i:fit:autorest") === "1");
+      const s = Number(localStorage.getItem("i:fit:restsec"));
+      if (REST_PRESETS.includes(s)) setRestSec(s);
+    } catch {
+      // 忽略
+    }
   }, []);
 
   const pendingKey = date ? `i:fit:pending:${date}` : "";
@@ -107,7 +114,6 @@ export default function TrainingLog() {
     } catch {
       setPending([]);
     }
-    setDrafts({});
     setRest(null);
     doneAtRef.current = {};
   }, [pendingKey]);
@@ -119,13 +125,34 @@ export default function TrainingLog() {
       try {
         localStorage.setItem(pendingKey, JSON.stringify(list));
       } catch {
-        // 隐私模式下写不了，无所谓
+        // 隐私模式
       }
     },
     [pendingKey],
   );
 
-  // ---------- 读数据 ----------
+  function toggleAutoRest() {
+    setAutoRest((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("i:fit:autorest", next ? "1" : "0");
+      } catch {
+        // 忽略
+      }
+      return next;
+    });
+  }
+
+  function chooseRest(s: number) {
+    setRestSec(s);
+    try {
+      localStorage.setItem("i:fit:restsec", String(s));
+    } catch {
+      // 忽略
+    }
+  }
+
+  // ---------- 数据 ----------
   const load = useCallback(async (d: string) => {
     setLoading(true);
     try {
@@ -142,10 +169,9 @@ export default function TrainingLog() {
     if (date) void load(date);
   }, [date, load]);
 
-  /** 刷新后没有实时时间戳，用最后一组的 done_at 兜底 */
   useEffect(() => {
     for (const r of rows) {
-      if (doneAtRef.current[r.exercise_name]) continue;
+      if (doneAtRef.current[r.exercise_name] || !r.done_at) continue;
       const [h, m] = r.done_at.split(":").map(Number);
       if (!Number.isFinite(h) || !Number.isFinite(m)) continue;
       const d = new Date();
@@ -154,7 +180,6 @@ export default function TrainingLog() {
     }
   }, [rows]);
 
-  // ---------- 分组 ----------
   const groups = useMemo(() => {
     const map = new Map<string, SetRow[]>();
     for (const r of rows) {
@@ -162,27 +187,12 @@ export default function TrainingLog() {
       if (arr) arr.push(r);
       else map.set(r.exercise_name, [r]);
     }
-    // 只加了动作、还没做第一组的也排进来
     for (const name of pending) if (!map.has(name)) map.set(name, []);
     return [...map.entries()];
   }, [rows, pending]);
 
   const totalSets = rows.length;
-  const totalLoad = rows.reduce((sum, r) => sum + num(r.weight) * num(r.reps), 0);
-
-  const lastOf = useCallback(
-    (name: string): SetRow | undefined => {
-      for (let i = rows.length - 1; i >= 0; i--) if (rows[i].exercise_name === name) return rows[i];
-      return undefined;
-    },
-    [rows],
-  );
-
-  const draftOf = useCallback(
-    (name: string): Draft =>
-      drafts[name] ?? { w: lastOf(name)?.weight ?? "", r: lastOf(name)?.reps ?? "" },
-    [drafts, lastOf],
-  );
+  const totalLoad = rows.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
 
   // ---------- 休息倒计时 ----------
   useEffect(() => {
@@ -200,7 +210,6 @@ export default function TrainingLog() {
     return () => clearInterval(id);
   }, [rest]);
 
-  // 卸载时清掉未落库的编辑
   useEffect(() => {
     const t = timers.current;
     return () => {
@@ -209,56 +218,78 @@ export default function TrainingLog() {
   }, []);
 
   // ---------- 动作 ----------
-  function addExercise() {
-    const name = newName.trim();
-    if (!name) return;
-    if (!groups.some(([n]) => n === name)) savePending([...pending, name]);
-    setNewName("");
-    setDrafts((prev) => ({ ...prev, [name]: { w: "", r: "" } }));
+  function addExercise(name: string) {
+    const n = name.trim();
+    if (!n) return;
+    if (!groups.some(([x]) => x === n)) savePending([...pending, n]);
   }
 
-  /** 完成一组：写库 → 紧跟着这一组下面是休息倒计时 */
-  async function completeSet(name: string) {
-    const d = draftOf(name);
-    const w = d.w.trim();
-    const r = d.r.trim();
-    const last = lastOf(name);
-    const gap = last ? Math.round((Date.now() - (doneAtRef.current[name] ?? Date.now())) / 1000) : 0;
-    const restTaken = gap > 0 && gap < 3600 ? gap : 0;
-    const now = hhmm();
+  function rowsOf(name: string): SetRow[] {
+    return rows.filter((r) => r.exercise_name === name);
+  }
 
+  /** ＋加一组：照上一组的重量次数复制一行，立刻落库；不起计时器 */
+  async function addSet(name: string) {
+    const list = rowsOf(name);
+    const last = list[list.length - 1];
+    if (last && !last.reps.trim() && !last.weight.trim()) {
+      setHint({ rowId: last.id, text: "先把上一组的次数填上" });
+      return;
+    }
+    const weight = last?.weight ?? "";
+    const reps = last?.reps ?? "";
     try {
       const res = await fetch("/api/exercise-sets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, name, weight: w, reps: r, rest: restTaken, doneAt: now }),
+        body: JSON.stringify({ date, name, weight, reps }),
       });
       const data = res.ok ? await res.json() : null;
       const id = Number(data?.id ?? 0);
       setRows((prev) => [
         ...prev,
-        {
-          id: id || -Date.now(),
-          exercise_name: name,
-          weight: w,
-          reps: r,
-          rest_sec: restTaken,
-          done_at: now,
-        },
+        { id: id || -Date.now(), exercise_name: name, weight, reps, rest_sec: 0, done_at: "" },
       ]);
+      if (pending.includes(name)) savePending(pending.filter((x) => x !== name));
+      setHint(null);
     } catch {
+      setHint({ rowId: last?.id ?? 0, text: "保存失败，检查一下网络" });
+    }
+  }
+
+  /** 做完这一组：记时间；开了自动休息才起倒计时 */
+  function finishSet(row: SetRow) {
+    if (!row.reps.trim() || num(row.reps) <= 0) {
+      setHint({ rowId: row.id, text: "次数要填大于 0 的数" });
       return;
     }
+    setHint(null);
+    const t = hhmm();
+    const prevDone = doneAtRef.current[row.exercise_name];
+    const gap = prevDone ? Math.round((Date.now() - prevDone) / 1000) : 0;
+    const restTaken = gap > 0 && gap < 3600 ? gap : 0;
 
-    doneAtRef.current[name] = Date.now();
-    if (pending.includes(name)) savePending(pending.filter((n) => n !== name));
-    // 下一组沿用这一组的重量次数：直接连点「完成」就能连续记
-    setDrafts((prev) => ({ ...prev, [name]: { w, r } }));
-    setRest({ name, endAt: Date.now() + restSec * 1000, total: restSec });
+    setRows((p) => p.map((r) => (r.id === row.id ? { ...r, done_at: t, rest_sec: restTaken } : r)));
+    doneAtRef.current[row.exercise_name] = Date.now();
+    void fetch("/api/exercise-sets", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: row.id, doneAt: t }),
+    }).catch(() => {});
+
+    if (autoRest) {
+      setRest({
+        rowId: row.id,
+        name: row.exercise_name,
+        endAt: Date.now() + restSec * 1000,
+        total: restSec,
+      });
+    }
   }
 
   function editSet(row: SetRow, patch: Partial<Pick<SetRow, "weight" | "reps">>) {
     setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
+    if (hint?.rowId === row.id) setHint(null);
     clearTimeout(timers.current[row.id]);
     const next = { ...row, ...patch };
     timers.current[row.id] = setTimeout(() => {
@@ -274,11 +305,13 @@ export default function TrainingLog() {
     clearTimeout(timers.current[id]);
     delete timers.current[id];
     setRows((prev) => prev.filter((r) => r.id !== id));
+    if (rest?.rowId === id) setRest(null);
+    if (hint?.rowId === id) setHint(null);
     await fetch(`/api/exercise-sets?id=${id}`, { method: "DELETE" }).catch(() => {});
   }
 
   async function removeExercise(name: string) {
-    savePending(pending.filter((n) => n !== name));
+    savePending(pending.filter((x) => x !== name));
     setRows((prev) => prev.filter((r) => r.exercise_name !== name));
     if (rest?.name === name) setRest(null);
     await fetch(`/api/exercise-sets?date=${date}&name=${encodeURIComponent(name)}`, {
@@ -346,51 +379,59 @@ export default function TrainingLog() {
       </header>
 
       <div className="mx-auto w-full max-w-[1400px] px-4 py-4 lg:px-6 lg:py-6">
-        <div className="grid gap-3 lg:grid-cols-[288px_minmax(0,1fr)] lg:items-start lg:gap-6">
-          {/* 左栏：日期 / 汇总 / 休息预设 / 加动作（手机上压成两行） */}
+        <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6">
           <aside className="space-y-3 lg:sticky lg:top-[76px]">
-            <section className="rounded-2xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
-              <div className="flex items-baseline gap-2">
-                <span className="text-lg font-bold tabular-nums lg:text-2xl">
-                  {monthDayCn(date)}
-                </span>
-                <span className="text-xs text-zinc-500 lg:text-sm">
+            {/* 日期 + 汇总 */}
+            <section className="rounded-xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-lg font-bold tabular-nums lg:text-xl">{monthDayCn(date)}</span>
+                <span className="text-xs text-zinc-500">
                   {weekdayCn(date)}
                   {isToday ? " · 今天" : ""}
                 </span>
-                <span className="ml-auto flex shrink-0 gap-2.5 text-[11px] tabular-nums text-zinc-500 lg:hidden">
-                  <span>{groups.length} 动作</span>
-                  <span>{totalSets} 组</span>
-                  <span>{totalLoad > 0 ? `${Math.round(totalLoad)} kg` : "—"}</span>
-                </span>
+                <button
+                  type="button"
+                  onClick={toggleAutoRest}
+                  className={`ml-auto rounded-md px-1.5 py-0.5 text-[11px] transition-colors lg:hidden ${
+                    autoRest ? "bg-emerald-500/15 text-emerald-400" : "text-zinc-600"
+                  }`}
+                >
+                  {autoRest ? "自动休息 开" : "自动休息 关"}
+                </button>
               </div>
-              <dl className="mt-3 hidden grid-cols-3 gap-2 text-center lg:grid">
-                <div className="rounded-xl bg-zinc-900/60 py-2">
-                  <dt className="text-[10px] text-zinc-500">动作</dt>
-                  <dd className="text-lg font-semibold tabular-nums">{groups.length}</dd>
-                </div>
-                <div className="rounded-xl bg-zinc-900/60 py-2">
-                  <dt className="text-[10px] text-zinc-500">总组数</dt>
-                  <dd className="text-lg font-semibold tabular-nums">{totalSets}</dd>
-                </div>
-                <div className="rounded-xl bg-zinc-900/60 py-2">
-                  <dt className="text-[10px] text-zinc-500">总容量</dt>
-                  <dd className="text-lg font-semibold tabular-nums">
-                    {totalLoad > 0 ? Math.round(totalLoad) : "—"}
-                  </dd>
-                </div>
-              </dl>
+              <p className="mt-1 text-[11px] tabular-nums text-zinc-500">
+                {groups.length} 动作 · {totalSets} 组
+                {totalLoad > 0 ? ` · ${Math.round(totalLoad)} kg` : ""}
+              </p>
             </section>
 
-            <section className="hidden rounded-2xl border border-zinc-800 px-4 py-3 lg:block">
-              <p className="text-[11px] text-zinc-500">组间休息</p>
-              <div className="mt-2 flex gap-1.5">
+            {/* 休息设置：只在桌面显示 */}
+            <section className="hidden rounded-xl border border-zinc-800 px-4 py-3 lg:block">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-zinc-500">做完自动休息</span>
+                <button
+                  type="button"
+                  onClick={toggleAutoRest}
+                  aria-pressed={autoRest}
+                  aria-label="做完自动休息"
+                  className={`relative h-5 w-9 rounded-full transition-colors ${
+                    autoRest ? "bg-emerald-500" : "bg-zinc-700"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-zinc-950 transition-transform ${
+                      autoRest ? "translate-x-[18px]" : "translate-x-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+              <div className="mt-2.5 flex gap-1.5">
                 {REST_PRESETS.map((s) => (
                   <button
                     key={s}
                     type="button"
-                    onClick={() => setRestSec(s)}
-                    className={`flex-1 rounded-lg py-1.5 text-xs tabular-nums transition-colors ${
+                    onClick={() => chooseRest(s)}
+                    className={`flex-1 rounded-md py-1 text-[11px] tabular-nums transition-colors ${
                       restSec === s
                         ? "bg-zinc-800 text-emerald-400"
                         : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
@@ -402,54 +443,29 @@ export default function TrainingLog() {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
+            {/* 添加动作 */}
+            <section className="rounded-xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
               <p className="hidden text-[11px] text-zinc-500 lg:block">添加动作</p>
-              <div className="flex gap-2 lg:mt-2 lg:block lg:space-y-2">
-                <input
-                  list="move-names"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") addExercise();
-                  }}
-                  placeholder="添加动作，输入一个字就能选"
-                  className="min-w-0 flex-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-sm outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-emerald-500 lg:w-full lg:py-2"
-                />
-                <button
-                  type="button"
-                  onClick={addExercise}
-                  disabled={!newName.trim()}
-                  className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-40 lg:w-full lg:py-2 lg:text-sm"
-                >
-                  添加
-                </button>
+              <div className="lg:mt-2">
+                <MovePicker names={moveNames} onPick={addExercise} />
               </div>
-              <datalist id="move-names">
-                {moves.map((m) => (
-                  <option key={m} value={m} />
-                ))}
-              </datalist>
             </section>
           </aside>
 
-          {/* 右栏：今天的动作卡片 */}
           <main className="space-y-3">
             {loading ? (
               <p className="py-10 text-center text-sm text-zinc-600">加载中…</p>
             ) : groups.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-zinc-800 py-12 text-center text-sm text-zinc-600">
+              <div className="rounded-xl border border-dashed border-zinc-800 py-12 text-center text-sm text-zinc-600">
                 今天还没记录，左边加一个动作
               </div>
             ) : (
               groups.map(([name, list]) => {
-                const d = draftOf(name);
                 const vol = list.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
-                const resting = rest?.name === name;
                 return (
-                  <section key={name} className="overflow-hidden rounded-2xl border border-zinc-800">
-                    <div className="flex items-center gap-2 border-b border-zinc-800/70 px-3 py-2.5">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</h2>
+                  <section key={name} className="overflow-hidden rounded-xl border border-zinc-800">
+                    <div className="flex items-center gap-2 px-3 py-2.5">
+                      <h2 className="min-w-0 truncate text-[15px] font-semibold">{name}</h2>
                       <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">
                         {list.length > 0 ? `${list.length} 组` : "未开始"}
                         {vol > 0 ? ` · ${Math.round(vol)} kg` : ""}
@@ -458,112 +474,122 @@ export default function TrainingLog() {
                         type="button"
                         onClick={() => void removeExercise(name)}
                         aria-label={`删除 ${name}`}
-                        className="shrink-0 rounded px-1.5 text-zinc-600 transition-colors hover:text-red-400"
+                        className="ml-auto shrink-0 rounded px-1 text-zinc-600 transition-colors hover:text-red-400"
                       >
                         ×
                       </button>
                     </div>
 
-                    <ol>
-                      {list.map((r, i) => (
-                        <li key={r.id}>
-                          {i > 0 && r.rest_sec > 0 && (
-                            <div className="py-0.5 text-center text-[10px] tabular-nums text-zinc-700">
-                              休息 {mmss(r.rest_sec)}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-2 px-3 py-1.5">
-                            <span className="w-5 shrink-0 text-[11px] tabular-nums text-zinc-600">
-                              {i + 1}
-                            </span>
-                            <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
-                            <span className="text-[11px] text-zinc-500">kg ×</span>
-                            <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
-                            <span className="text-[11px] text-zinc-500">次</span>
-                            <span className="ml-auto shrink-0 text-[11px] tabular-nums text-zinc-600">
-                              {r.done_at}
-                            </span>
+                    {/* 列头 */}
+                    <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/70 px-3 py-1 text-[10px] text-zinc-600 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_72px_auto]">
+                      <span>组</span>
+                      <span>重量 kg</span>
+                      <span>次数</span>
+                      <span className="hidden sm:block">容量</span>
+                      <span>时间</span>
+                      <span />
+                    </div>
+
+                    {list.map((r, i) => (
+                      <div key={r.id} className="border-b border-zinc-800/50">
+                        <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_72px_auto]">
+                          <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
+                          <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
+                          <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
+                          <span className="hidden text-[11px] tabular-nums text-zinc-600 sm:block">
+                            {num(r.weight) && num(r.reps)
+                              ? `${Math.round(num(r.weight) * num(r.reps))}`
+                              : "—"}
+                          </span>
+                          <span className="text-[11px] tabular-nums text-zinc-600">
+                            {r.done_at || "—"}
+                          </span>
+                          <span className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => finishSet(r)}
+                              title="做完这组"
+                              className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+                                r.done_at
+                                  ? "text-emerald-500 hover:bg-emerald-500/10"
+                                  : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
+                              }`}
+                            >
+                              做完
+                            </button>
                             <button
                               type="button"
                               onClick={() => void removeSet(r.id)}
                               aria-label="删掉这一组"
-                              className="shrink-0 rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
+                              className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
                             >
                               ×
                             </button>
-                          </div>
-                        </li>
-                      ))}
+                          </span>
+                        </div>
 
-                      {/* 休息条：紧跟在刚做完的那一组后面 */}
-                      {resting && rest && (
-                        <li className="border-y border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2.5">
-                          <div className="flex items-center gap-3">
-                            <span
-                              className={`text-2xl font-bold tabular-nums ${
-                                leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
-                              }`}
-                            >
-                              {mmss(leftSec)}
-                            </span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                              <div
-                                className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
-                                style={{ width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%` }}
-                              />
+                        {hint?.rowId === r.id && (
+                          <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
+                        )}
+
+                        {rest && rest.rowId === r.id && (
+                          <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`text-xl font-bold tabular-nums ${
+                                  leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
+                                }`}
+                              >
+                                {mmss(leftSec)}
+                              </span>
+                              <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                                <div
+                                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
+                                  style={{
+                                    width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="flex shrink-0 gap-1">
+                                {REST_PRESETS.map((s) => (
+                                  <button
+                                    key={s}
+                                    type="button"
+                                    onClick={() => {
+                                      chooseRest(s);
+                                      setRest({
+                                        rowId: r.id,
+                                        name,
+                                        endAt: Date.now() + s * 1000,
+                                        total: s,
+                                      });
+                                    }}
+                                    className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
+                                  >
+                                    {s}s
+                                  </button>
+                                ))}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setRest(null)}
+                                className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
+                              >
+                                跳过
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => setRest(null)}
-                              className="shrink-0 rounded-lg border border-zinc-700 px-2.5 py-1 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
-                            >
-                              跳过
-                            </button>
                           </div>
-                          <div className="mt-1.5 flex items-center gap-2 text-[11px] text-zinc-500">
-                            <span>休息中 · 结束响铃</span>
-                            <span className="ml-auto flex gap-1">
-                              {REST_PRESETS.map((s) => (
-                                <button
-                                  key={s}
-                                  type="button"
-                                  onClick={() =>
-                                    setRest({ name, endAt: Date.now() + s * 1000, total: s })
-                                  }
-                                  className="rounded px-1 tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
-                                >
-                                  {s}s
-                                </button>
-                              ))}
-                            </span>
-                          </div>
-                        </li>
-                      )}
+                        )}
+                      </div>
+                    ))}
 
-                      {/* 下一组的输入行 */}
-                      <li className="flex items-center gap-2 border-t border-zinc-800/70 bg-zinc-900/40 px-3 py-2">
-                        <span className="w-5 shrink-0 text-[11px] tabular-nums text-emerald-500">
-                          {list.length + 1}
-                        </span>
-                        <NumInput
-                          value={d.w}
-                          onChange={(v) => setDrafts((prev) => ({ ...prev, [name]: { ...d, w: v } }))}
-                        />
-                        <span className="text-[11px] text-zinc-500">kg ×</span>
-                        <NumInput
-                          value={d.r}
-                          onChange={(v) => setDrafts((prev) => ({ ...prev, [name]: { ...d, r: v } }))}
-                        />
-                        <span className="text-[11px] text-zinc-500">次</span>
-                        <button
-                          type="button"
-                          onClick={() => void completeSet(name)}
-                          className="ml-auto shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
-                        >
-                          完成这组
-                        </button>
-                      </li>
-                    </ol>
+                    <button
+                      type="button"
+                      onClick={() => void addSet(name)}
+                      className="flex w-full items-center justify-center gap-1 py-2 text-xs text-zinc-500 transition-colors hover:bg-zinc-900/60 hover:text-emerald-400"
+                    >
+                      <span className="text-sm leading-none">＋</span> 加一组
+                    </button>
                   </section>
                 );
               })
@@ -575,7 +601,7 @@ export default function TrainingLog() {
   );
 }
 
-/** 行内数字框：看起来像文本，点一下就能改 */
+/** 行内数字框：平时像文本，点一下就能改 */
 function NumInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <input
@@ -586,7 +612,85 @@ function NumInput({ value, onChange }: { value: string; onChange: (v: string) =>
       }}
       inputMode="decimal"
       placeholder="—"
-      className="w-12 shrink-0 rounded-md bg-zinc-800/60 px-1 py-0.5 text-center text-sm tabular-nums text-zinc-100 outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-emerald-500"
+      className="w-full rounded bg-transparent px-1.5 py-1 text-left text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-700 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
     />
+  );
+}
+
+/** 动作选择：自绘下拉。原生 datalist 的弹层是系统画的，会盖住半屏内容 */
+function MovePicker({ names, onPick }: { names: string[]; onPick: (name: string) => void }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  const list = useMemo(() => {
+    const s = q.trim();
+    const src = s ? names.filter((n) => n.includes(s)) : names;
+    return src.slice(0, 80);
+  }, [q, names]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: Event) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open]);
+
+  function choose(name: string) {
+    const n = name.trim();
+    if (!n) return;
+    onPick(n);
+    setQ("");
+    setOpen(false);
+  }
+
+  return (
+    <div ref={boxRef} className="relative">
+      <div className="flex gap-2">
+        <input
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") choose(list[0] ?? q);
+            if (e.key === "Escape") setOpen(false);
+          }}
+          placeholder="输入一个字选动作"
+          className="min-w-0 flex-1 rounded-lg bg-zinc-900 px-2.5 py-1.5 text-sm outline-none placeholder:text-zinc-600 focus:ring-1 focus:ring-emerald-500"
+        />
+        <button
+          type="button"
+          onClick={() => choose(list[0] ?? q)}
+          disabled={!q.trim()}
+          className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400 disabled:opacity-40"
+        >
+          添加
+        </button>
+      </div>
+
+      {open && list.length > 0 && (
+        <ul className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-900 py-1 shadow-2xl shadow-black/70">
+          {list.map((n) => (
+            <li key={n}>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  choose(n);
+                }}
+                className="block w-full truncate px-2.5 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                {n}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

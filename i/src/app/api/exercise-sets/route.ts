@@ -80,6 +80,10 @@ export async function PATCH(req: NextRequest) {
     sets.push("reps = ?");
     params.push(strField(body.reps, 50));
   }
+  if (typeof body.doneAt === "string") {
+    sets.push("done_at = ?");
+    params.push(strField(body.doneAt, 16));
+  }
   if (!sets.length) return jsonErr("没有要改的字段");
 
   try {
