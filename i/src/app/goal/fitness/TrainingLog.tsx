@@ -117,6 +117,9 @@ export default function TrainingLog() {
   }
 
   async function remove(name: string) {
+    // 先掐掉这个动作还没落库的 debounce，否则删掉后它又被写回去
+    clearTimeout(timers.current[name]);
+    delete timers.current[name];
     setRows((prev) => prev.filter((r) => r.exercise_name !== name));
     await fetch(`/api/exercise-logs?date=${date}&name=${encodeURIComponent(name)}`, {
       method: "DELETE",
