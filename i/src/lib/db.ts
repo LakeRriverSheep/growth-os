@@ -36,6 +36,19 @@ const SCHEMA_MYSQL = `
     PRIMARY KEY (date, exercise_name)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+  -- 一组一行：同一个动作可以有不同的重量/次数，每组单独记录
+  CREATE TABLE IF NOT EXISTS exercise_sets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date VARCHAR(32) NOT NULL,
+    exercise_name VARCHAR(128) NOT NULL,
+    weight VARCHAR(64) DEFAULT '',
+    reps VARCHAR(64) DEFAULT '',
+    rest_sec INT DEFAULT 0,
+    done_at VARCHAR(16) DEFAULT '',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_sets_date (date, exercise_name)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
   CREATE TABLE IF NOT EXISTS check_items (
     date VARCHAR(32) NOT NULL,
     item VARCHAR(255) NOT NULL,
@@ -190,6 +203,19 @@ const SCHEMA_SQLITE = `
     updated_at TEXT DEFAULT (datetime('now', 'localtime')),
     PRIMARY KEY (date, exercise_name)
   );
+
+  CREATE TABLE IF NOT EXISTS exercise_sets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    exercise_name TEXT NOT NULL,
+    weight TEXT DEFAULT '',
+    reps TEXT DEFAULT '',
+    rest_sec INTEGER DEFAULT 0,
+    done_at TEXT DEFAULT '',
+    updated_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_sets_date ON exercise_sets (date, exercise_name);
 
   CREATE TABLE IF NOT EXISTS check_items (
     date TEXT NOT NULL,
