@@ -9,7 +9,7 @@ import { isMealKey, type MealLog, type MealKey } from "@/lib/meals";
 // DELETE /api/meals?id=1 → { ok }
 
 const MAX_IMAGES = 9;
-const MAX_IMAGE_SIZE = 2 * 1024 * 1024; // 单图 2MB（base64 字符串长度约 ×1.37）
+const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 单图 20MB（原图直传，base64 约 ×1.37）
 
 function parseImages(v: unknown): string[] {
   if (!Array.isArray(v)) return [];

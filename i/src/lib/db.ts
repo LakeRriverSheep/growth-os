@@ -143,6 +143,16 @@ const SCHEMA_MYSQL = `
     UNIQUE KEY uq_meal_date (date, meal),
     INDEX idx_meal_date (date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+  CREATE TABLE IF NOT EXISTS daily_entries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date VARCHAR(32) NOT NULL DEFAULT '',
+    type VARCHAR(16) NOT NULL DEFAULT 'plan',
+    content MEDIUMTEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_entry_date_type (date, type),
+    INDEX idx_entry_date (date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 
 // ---------------- SQLite 建表语句（原样保留，本地/Turso 用） ----------------
@@ -283,6 +293,16 @@ const SCHEMA_SQLITE = `
     UNIQUE(date, meal)
   );
   CREATE INDEX IF NOT EXISTS idx_meal_date ON meal_logs(date);
+
+  CREATE TABLE IF NOT EXISTS daily_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL DEFAULT '',
+    type TEXT NOT NULL DEFAULT 'plan',
+    content TEXT DEFAULT '',
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(date, type)
+  );
+  CREATE INDEX IF NOT EXISTS idx_entry_date ON daily_entries(date);
 `;
 
 type SqlValue = string | number | null;

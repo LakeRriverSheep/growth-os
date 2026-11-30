@@ -16,9 +16,9 @@ const sections = [
   },
   {
     href: "/write",
-    emoji: "✍️",
-    title: "自由写",
-    desc: "写想法 · AI 精炼",
+    emoji: "📝",
+    title: "规划反思",
+    desc: "每天写一点 · 每周回顾",
   },
   {
     href: "/cards.html",

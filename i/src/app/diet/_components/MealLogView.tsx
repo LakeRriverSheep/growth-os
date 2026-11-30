@@ -4,10 +4,7 @@ import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date"
 import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals";
 
 const MAX_IMAGES = 9;
-
-function emptyLogs(): MealLog[] {
-  return [];
-}
+const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20MB 原图
 
 export default function MealLogView({
   today,
@@ -17,9 +14,10 @@ export default function MealLogView({
   initialMonday: string;
 }) {
   const [monday, setMonday] = useState(initialMonday);
-  const [logs, setLogs] = useState<MealLog[]>(emptyLogs);
+  const [logs, setLogs] = useState<MealLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<{ date: string; meal: MealKey } | null>(null);
+  const [dragTarget, setDragTarget] = useState<{ date: string; meal: MealKey } | null>(null);
 
   const days = weekDates(monday);
 
@@ -58,6 +56,21 @@ export default function MealLogView({
 
   const isThisWeek = monday === mondayOf(today);
 
+  // 拖拽上传：直接把图片拖到某天某餐上
+  const handleDrop = useCallback(
+    (date: string, meal: MealKey, files: FileList | null) => {
+      if (!files || files.length === 0) return;
+      const existing = logFor(date, meal);
+      // 打开编辑弹窗，把文件传进去
+      setEditing({ date, meal });
+      // 用自定义事件把文件传给编辑器（编辑器挂载后再处理）
+      pendingFiles.current = Array.from(files);
+    },
+    [logFor],
+  );
+
+  const pendingFiles = useRef<File[]>([]);
+
   return (
     <main className="w-full px-4 pb-16 pt-4 sm:px-6">
       {/* 周切换 */}
@@ -94,14 +107,22 @@ export default function MealLogView({
       {loading ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : (
-        <div className="space-y-3">
+        /* 横向 7 天 */
+        <div className="flex gap-3 overflow-x-auto pb-4">
           {days.map((date) => (
-            <DayRow
+            <DayColumn
               key={date}
               date={date}
               today={today}
-              logs={[logFor(date, "breakfast"), logFor(date, "lunch"), logFor(date, "dinner")]}
+              logs={[
+                logFor(date, "breakfast"),
+                logFor(date, "lunch"),
+                logFor(date, "dinner"),
+              ]}
               onEdit={(meal) => setEditing({ date, meal })}
+              onDropFiles={(meal, files) => handleDrop(date, meal, files)}
+              dragTarget={dragTarget}
+              setDragTarget={setDragTarget}
             />
           ))}
         </div>
@@ -112,9 +133,14 @@ export default function MealLogView({
           date={editing.date}
           meal={editing.meal}
           initial={logFor(editing.date, editing.meal)}
-          onClose={() => setEditing(null)}
+          initialFiles={pendingFiles.current}
+          onClose={() => {
+            setEditing(null);
+            pendingFiles.current = [];
+          }}
           onSaved={() => {
             setEditing(null);
+            pendingFiles.current = [];
             fetchWeek(monday);
           }}
         />
@@ -123,63 +149,81 @@ export default function MealLogView({
   );
 }
 
-function DayRow({
+function DayColumn({
   date,
   today,
   logs,
   onEdit,
+  onDropFiles,
+  dragTarget,
+  setDragTarget,
 }: {
   date: string;
   today: string;
   logs: (MealLog | undefined)[];
   onEdit: (meal: MealKey) => void;
+  onDropFiles: (meal: MealKey, files: FileList | null) => void;
+  dragTarget: { date: string; meal: MealKey } | null;
+  setDragTarget: (t: { date: string; meal: MealKey } | null) => void;
 }) {
   const isToday = date === today;
-  const isWeekend = weekdayCn(date) === "周六" || weekdayCn(date) === "周日";
   return (
     <div
-      className={`rounded-2xl border p-3 ${
+      className={`w-44 shrink-0 rounded-2xl border p-2 ${
         isToday ? "border-amber-500/50 bg-zinc-900/60" : "border-zinc-800 bg-zinc-900/30"
       }`}
     >
-      <div className="mb-2 flex items-baseline gap-2">
-        <span className="text-sm font-semibold">{weekdayCn(date)}</span>
-        <span className="text-xs text-zinc-500">{monthDayCn(date)}</span>
-        {isWeekend && <span className="text-[10px] text-zinc-600">周末</span>}
+      <div className="mb-2 px-1">
+        <p className="text-sm font-semibold">{weekdayCn(date)}</p>
+        <p className="text-xs text-zinc-500">{monthDayCn(date)}</p>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="space-y-2">
         {MEAL_KEYS.map((meal, i) => {
           const log = logs[i];
+          const isDragOver =
+            dragTarget?.date === date && dragTarget?.meal === meal;
           return (
-            <button
+            <div
               key={meal}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragTarget({ date, meal });
+              }}
+              onDragLeave={() => setDragTarget(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragTarget(null);
+                onDropFiles(meal, e.dataTransfer.files);
+              }}
               onClick={() => onEdit(meal)}
-              className="group min-h-[72px] rounded-xl border border-zinc-800 bg-zinc-950/40 p-2 text-left transition-colors hover:border-zinc-600"
+              className={`cursor-pointer rounded-xl border p-1.5 transition-colors ${
+                isDragOver
+                  ? "border-amber-400 bg-amber-500/10"
+                  : "border-zinc-800 bg-zinc-950/40 hover:border-zinc-600"
+              }`}
             >
-              <p className="text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
+              <p className="px-0.5 text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
               {log && log.images.length > 0 ? (
-                <div className="mt-1 flex gap-1">
-                  {log.images.slice(0, 3).map((img, idx) => (
+                <div className="mt-1 space-y-1">
+                  {log.images.map((img, idx) => (
                     <img
                       key={idx}
                       src={img}
                       alt=""
-                      className="h-10 w-10 rounded-md object-cover"
+                      className="w-full rounded-lg object-cover"
+                      loading="lazy"
                     />
                   ))}
-                  {log.images.length > 3 && (
-                    <span className="flex h-10 w-10 items-center justify-center rounded-md bg-zinc-800 text-[10px] text-zinc-400">
-                      +{log.images.length - 3}
-                    </span>
-                  )}
                 </div>
               ) : (
-                <p className="mt-1 text-xs text-zinc-600">+ 记录</p>
+                <p className="mt-1 px-0.5 text-[11px] text-zinc-600">拖图或点此记录</p>
               )}
               {log?.note && (
-                <p className="mt-1 truncate text-[11px] text-zinc-400">{log.note}</p>
+                <p className="mt-1 line-clamp-2 px-0.5 text-[11px] leading-4 text-zinc-400">
+                  {log.note}
+                </p>
               )}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -191,12 +235,14 @@ function MealEditor({
   date,
   meal,
   initial,
+  initialFiles,
   onClose,
   onSaved,
 }: {
   date: string;
   meal: MealKey;
   initial?: MealLog;
+  initialFiles: File[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -204,15 +250,23 @@ function MealEditor({
   const [note, setNote] = useState(initial?.note ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [dragOver, setDragOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const addFiles = (files: FileList | null) => {
-    if (!files) return;
+  // 处理拖进来的文件
+  useEffect(() => {
+    if (initialFiles.length > 0) {
+      addFiles(initialFiles);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFiles]);
+
+  const addFiles = (files: File[]) => {
     const remaining = MAX_IMAGES - images.length;
-    const picked = Array.from(files).slice(0, remaining);
+    const picked = files.slice(0, remaining);
     for (const f of picked) {
-      if (f.size > 2 * 1024 * 1024) {
-        setError("单张图片不超过 2MB");
+      if (f.size > MAX_IMAGE_SIZE) {
+        setError("单张图片不超过 20MB");
         continue;
       }
       const reader = new FileReader();
@@ -274,6 +328,16 @@ function MealEditor({
       <div
         className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          addFiles(Array.from(e.dataTransfer.files));
+        }}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold">
@@ -285,15 +349,21 @@ function MealEditor({
         </div>
 
         {/* 图片区 */}
-        <div className="mb-4">
-          <p className="mb-2 text-xs text-zinc-500">照片（{images.length}/{MAX_IMAGES}）</p>
-          <div className="flex flex-wrap gap-2">
+        <div
+          className={`mb-4 rounded-xl border-2 border-dashed p-2 transition-colors ${
+            dragOver ? "border-amber-400 bg-amber-500/5" : "border-zinc-800"
+          }`}
+        >
+          <p className="mb-2 text-xs text-zinc-500">
+            照片（{images.length}/{MAX_IMAGES}）· 拖拽或点击添加
+          </p>
+          <div className="grid grid-cols-3 gap-2">
             {images.map((img, idx) => (
               <div key={idx} className="relative">
                 <img
                   src={img}
                   alt=""
-                  className="h-20 w-20 rounded-lg object-cover"
+                  className="aspect-square w-full rounded-lg object-cover"
                   onClick={() => window.open(img, "_blank")}
                 />
                 <button
@@ -307,7 +377,7 @@ function MealEditor({
             {images.length < MAX_IMAGES && (
               <button
                 onClick={() => fileRef.current?.click()}
-                className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed border-zinc-700 text-2xl text-zinc-500 hover:border-zinc-500 hover:text-zinc-300"
+                className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-zinc-700 text-2xl text-zinc-500 hover:border-zinc-500 hover:text-zinc-300"
               >
                 +
               </button>
@@ -320,7 +390,7 @@ function MealEditor({
             multiple
             className="hidden"
             onChange={(e) => {
-              addFiles(e.target.files);
+              addFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
