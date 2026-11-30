@@ -101,11 +101,33 @@ export type Move = {
   difficulty: "初级" | "中级" | "高级";
   /** 部位归类（用于「部位 → 动作」两级选择）：胸/肩/背/腿/腹/手臂/核心 */
   part?: PartKey;
+  /** 器械类别（listAllMoves 时自动从 LIB 的 key 填充）：杠铃/哑铃/龙门架/… */
+  equipment?: string;
 };
 
 export type PartKey = "胸" | "肩" | "背" | "腿" | "腹" | "手臂" | "核心";
 
 export const PARTS: PartKey[] = ["胸", "肩", "背", "腿", "腹", "手臂", "核心"];
+
+// 器械大类（用户视角的粗分类），每个大类下挂 LIB 的器械 key
+// 无器械 = 徒手 + 单双杠（自重）；器械 = 龙门架 + 史密斯机 + 坐姿器械
+export type EquipmentGroupKey = "无器械" | "杠铃" | "哑铃" | "弹力带" | "器械";
+
+export const EQUIPMENT_GROUPS: Record<EquipmentGroupKey, string[]> = {
+  无器械: ["徒手", "单双杠"],
+  杠铃: ["杠铃"],
+  哑铃: ["哑铃"],
+  弹力带: ["弹力带"],
+  器械: ["龙门架", "史密斯机", "坐姿器械"],
+};
+
+export const EQUIPMENT_GROUP_KEYS: EquipmentGroupKey[] = [
+  "无器械",
+  "杠铃",
+  "哑铃",
+  "弹力带",
+  "器械",
+];
 
 // 根据 muscle 文本推断部位（覆盖动作库里的 muscle 写法）
 // muscle 形如 "主肌群 · 辅助肌群"，只取「 · 」前的主肌群判断，避免被"二头/三头"等辅助词干扰
@@ -998,7 +1020,9 @@ function inferPartFromType(typeName: string): string {
 // ---------- 导出供前端使用的工具 ----------
 export function listAllMoves(): Move[] {
   const out: Move[] = [];
-  for (const list of Object.values(LIB)) out.push(...list);
+  for (const [equip, list] of Object.entries(LIB)) {
+    for (const m of list) out.push({ ...m, equipment: equip });
+  }
   return out.sort((a, b) => b.popularity - a.popularity);
 }
 
@@ -1025,6 +1049,15 @@ export function movesByPart(): Record<PartKey, Move[]> {
     map[p].sort((a, b) => b.popularity - a.popularity);
   }
   return map;
+}
+
+// 按「部位 + 器械大类」查询动作（「先选部位 → 再按器械细分」用）
+// equip 为空/「全部」时返回该部位全部动作
+export function movesByPartEquip(part: PartKey, equipGroup?: EquipmentGroupKey | "全部"): Move[] {
+  const all = movesByPart()[part] ?? [];
+  if (!equipGroup || equipGroup === "全部") return all;
+  const keys = EQUIPMENT_GROUPS[equipGroup] ?? [];
+  return all.filter((m) => keys.includes(m.equipment ?? ""));
 }
 
 export const ALL_PARTS = Object.keys(PART_MUSCLES);

@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
-import { movesByPart, type PartKey, PARTS } from "@/lib/fitness";
+import {
+  movesByPartEquip,
+  EQUIPMENT_GROUP_KEYS,
+  PARTS,
+  type PartKey,
+  type EquipmentGroupKey,
+} from "@/lib/fitness";
 
 /** 一组 = 一条记录。同一个动作一天可以有多组，重量次数各不同。 */
 type SetRow = {
@@ -89,9 +95,6 @@ export default function TrainingLog() {
   const doneAtRef = useRef<Record<string, number>>({});
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
-  // 部位 → 动作 两级选择的静态分组（组件只读，不随数据变）
-  const movesByPartMap = useMemo(() => movesByPart(), []);
-
   // ---------- 日期 / 偏好 ----------
   useEffect(() => {
     const d = todayYmd(new Date());
@@ -127,17 +130,14 @@ export default function TrainingLog() {
     doneAtRef.current = {};
   }, [monday]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const savePending = useCallback(
-    (date: string, list: string[]) => {
-      setPending((prev) => ({ ...prev, [date]: list }));
-      try {
-        localStorage.setItem(`i:fit:pending:${date}`, JSON.stringify(list));
-      } catch {
-        // 隐私模式
-      }
-    },
-    [],
-  );
+  const savePending = useCallback((date: string, list: string[]) => {
+    setPending((prev) => ({ ...prev, [date]: list }));
+    try {
+      localStorage.setItem(`i:fit:pending:${date}`, JSON.stringify(list));
+    } catch {
+      // 隐私模式
+    }
+  }, []);
 
   function toggleAutoRest() {
     setAutoRest((v) => {
@@ -348,26 +348,19 @@ export default function TrainingLog() {
   if (!monday) return <div className="min-h-[100dvh] bg-zinc-950" />;
 
   const isThisWeek = monday === mondayOf(today);
+  const weekSets = rows.length;
+  const weekLoad = rows.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
 
   return (
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4 lg:px-6">
+        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4 lg:px-6">
           <Link
             href="/"
             aria-label="返回"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 12H5" />
               <path d="M12 19l-7-7 7-7" />
             </svg>
@@ -404,105 +397,89 @@ export default function TrainingLog() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1400px] px-4 py-4 lg:px-6 lg:py-6">
-        <div className="grid gap-3 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-6">
-          <aside className="space-y-3 lg:sticky lg:top-[76px]">
-            {/* 周汇总 */}
-            <section className="rounded-xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-lg font-bold tabular-nums lg:text-xl">
-                  {monthDayCn(days[0])} – {monthDayCn(days[6])}
-                </span>
-                <span className="text-xs text-zinc-500">{isThisWeek ? "本周" : ""}</span>
-                <button
-                  type="button"
-                  onClick={toggleAutoRest}
-                  className={`ml-auto rounded-md px-1.5 py-0.5 text-[11px] transition-colors lg:hidden ${
-                    autoRest ? "bg-emerald-500/15 text-emerald-400" : "text-zinc-600"
-                  }`}
-                >
-                  {autoRest ? "自动休息 开" : "自动休息 关"}
-                </button>
-              </div>
-              <p className="mt-1 text-[11px] tabular-nums text-zinc-500">
-                练了 {activeDays.length} 天 · {rows.length} 组
-                {rows.reduce((s, r) => s + num(r.weight) * num(r.reps), 0) > 0
-                  ? ` · 总量 ${Math.round(rows.reduce((s, r) => s + num(r.weight) * num(r.reps), 0))} kg`
-                  : ""}
-              </p>
-            </section>
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-4 lg:px-6 lg:py-5">
+        {/* 顶部横向工具栏：周汇总 + 休息设置 + 添加动作 */}
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 px-4 py-3">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold tabular-nums">
+              {monthDayCn(days[0])} – {monthDayCn(days[6])}
+            </span>
+            {isThisWeek && <span className="text-[11px] text-emerald-400">本周</span>}
+          </div>
+          <span className="text-[12px] tabular-nums text-zinc-500">
+            练了 {activeDays.length} 天 · {weekSets} 组
+            {weekLoad > 0 ? ` · 总量 ${Math.round(weekLoad)} kg` : ""}
+          </span>
 
-            {/* 休息设置：只在桌面显示 */}
-            <section className="hidden rounded-xl border border-zinc-800 px-4 py-3 lg:block">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] text-zinc-500">做完自动休息</span>
-                <button
-                  type="button"
-                  onClick={toggleAutoRest}
-                  aria-pressed={autoRest}
-                  aria-label="做完自动休息"
-                  className={`relative h-5 w-9 rounded-full transition-colors ${
-                    autoRest ? "bg-emerald-500" : "bg-zinc-700"
+          <div className="ml-auto flex items-center gap-3">
+            {/* 休息设置 */}
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-zinc-500">做完自动休息</span>
+              <button
+                type="button"
+                onClick={toggleAutoRest}
+                aria-pressed={autoRest}
+                aria-label="做完自动休息"
+                className={`relative h-5 w-9 rounded-full transition-colors ${
+                  autoRest ? "bg-emerald-500" : "bg-zinc-700"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-zinc-950 transition-transform ${
+                    autoRest ? "translate-x-[18px]" : "translate-x-0.5"
                   }`}
-                >
-                  <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-zinc-950 transition-transform ${
-                      autoRest ? "translate-x-[18px]" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
-              </div>
-              <div className="mt-2.5 flex gap-1.5">
-                {REST_PRESETS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => chooseRest(s)}
-                    className={`flex-1 rounded-md py-1 text-[11px] tabular-nums transition-colors ${
-                      restSec === s
-                        ? "bg-zinc-800 text-emerald-400"
-                        : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
-                    }`}
-                  >
-                    {s}s
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* 添加动作：部位 → 动作 两级选择 */}
-            <section className="rounded-xl border border-zinc-800 px-3 py-2 lg:px-4 lg:py-3">
-              <p className="hidden text-[11px] text-zinc-500 lg:block">添加动作</p>
-              <div className="lg:mt-2">
-                <MovePicker
-                  parts={PARTS}
-                  movesByPart={movesByPartMap}
-                  onPick={(name) => {
-                    // 默认加到今天（今天在本周内）；否则加到本周最后一天
-                    const target = days.includes(today) ? today : days[6];
-                    addExercise(target, name);
-                  }}
                 />
-              </div>
-            </section>
-          </aside>
+              </button>
+            </div>
+            <div className="flex gap-1">
+              {REST_PRESETS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => chooseRest(s)}
+                  className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
+                    restSec === s
+                      ? "bg-zinc-800 text-emerald-400"
+                      : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
+                  }`}
+                >
+                  {s}s
+                </button>
+              ))}
+            </div>
 
-          <main className="min-w-0 space-y-4">
-            {loading ? (
-              <p className="py-10 text-center text-sm text-zinc-600">加载中…</p>
-            ) : activeDays.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-800 py-12 text-center text-sm text-zinc-600">
-                这一周还没有记录，左边选一个部位，给某天加动作
-              </div>
-            ) : (
-              activeDays.map((d) => {
+            {/* 添加动作：加到某一天 */}
+            <AddExerciseMenu
+              days={days}
+              today={today}
+              onPick={(date, name) => addExercise(date, name)}
+            />
+          </div>
+        </div>
+
+        {/* 训练内容：横向 7 天，只显示有记录的天 */}
+        <div className="min-h-[50dvh]">
+          {loading ? (
+            <p className="py-16 text-center text-sm text-zinc-600">加载中…</p>
+          ) : activeDays.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-zinc-800 py-16 text-center text-sm text-zinc-600">
+              这一周还没有记录，点右上角「＋ 加动作」开始（可以提前规划未来某周）
+            </div>
+          ) : (
+            <div className="flex items-stretch gap-3 overflow-x-auto pb-4">
+              {activeDays.map((d) => {
                 const list = byDate.get(d) ?? [];
                 const groups = groupsOf(d);
                 const totalSets = list.length;
                 const totalLoad = list.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
                 const isToday = d === today;
                 return (
-                  <section key={d} className="overflow-hidden rounded-xl border border-zinc-800">
+                  <section
+                    key={d}
+                    className={`flex min-h-0 min-w-[280px] flex-1 flex-col overflow-hidden rounded-xl border ${
+                      isToday ? "border-emerald-500/40" : "border-zinc-800"
+                    }`}
+                  >
                     {/* 天头部 */}
                     <div className="flex items-center gap-2 border-b border-zinc-800 bg-zinc-900/40 px-3 py-2">
                       <span
@@ -515,21 +492,15 @@ export default function TrainingLog() {
                       <span className="text-sm text-zinc-400">{monthDayCn(d)}</span>
                       {isToday && <span className="text-[11px] text-emerald-400">今天</span>}
                       <span className="text-[11px] tabular-nums text-zinc-500">
-                        {groups.length} 动作 · {totalSets} 组
-                        {totalLoad > 0 ? ` · ${Math.round(totalLoad)} kg` : ""}
+                        {totalSets} 组{totalLoad > 0 ? ` · ${Math.round(totalLoad)}kg` : ""}
                       </span>
                       <div className="ml-auto">
-                        <MovePicker
-                          parts={PARTS}
-                          movesByPart={movesByPartMap}
-                          onPick={(name) => addExercise(d, name)}
-                          compact
-                        />
+                        <AddExerciseMenu days={[d]} today={today} onPick={(_, name) => addExercise(d, name)} compact />
                       </div>
                     </div>
 
                     {/* 该天所有动作组 */}
-                    <div className="space-y-0">
+                    <div className="min-h-0 flex-1 overflow-y-auto">
                       {groups.map(([name, glist]) => {
                         const vol = glist.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
                         return (
@@ -538,7 +509,7 @@ export default function TrainingLog() {
                               <h2 className="min-w-0 truncate text-[15px] font-semibold">{name}</h2>
                               <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">
                                 {glist.length > 0 ? `${glist.length} 组` : "未开始"}
-                                {vol > 0 ? ` · ${Math.round(vol)} kg` : ""}
+                                {vol > 0 ? ` · ${Math.round(vol)}kg` : ""}
                               </span>
                               <button
                                 type="button"
@@ -551,26 +522,20 @@ export default function TrainingLog() {
                             </div>
 
                             {/* 列头 */}
-                            <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_72px_auto]">
+                            <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600">
                               <span>组</span>
-                              <span>重量 kg</span>
+                              <span>重量kg</span>
                               <span>次数</span>
-                              <span className="hidden sm:block">容量</span>
                               <span>时间</span>
                               <span />
                             </div>
 
                             {glist.map((r, i) => (
                               <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
-                                <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40 sm:grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_72px_auto]">
+                                <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
                                   <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
                                   <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
                                   <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
-                                  <span className="hidden text-[11px] tabular-nums text-zinc-600 sm:block">
-                                    {num(r.weight) && num(r.reps)
-                                      ? `${Math.round(num(r.weight) * num(r.reps))}`
-                                      : "—"}
-                                  </span>
                                   <span className="text-[11px] tabular-nums text-zinc-600">
                                     {r.done_at || "—"}
                                   </span>
@@ -666,9 +631,9 @@ export default function TrainingLog() {
                     </div>
                   </section>
                 );
-              })
-            )}
-          </main>
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -691,67 +656,156 @@ function NumInput({ value, onChange }: { value: string; onChange: (v: string) =>
   );
 }
 
-/** 动作选择：部位 → 动作 两级。
- *  默认是「选部位 → 展开动作列表」；compact 模式（每列天头部）用更紧凑的触发按钮。 */
-function MovePicker({
-  parts,
-  movesByPart,
+/** 添加动作：三级选择（部位 → 器械 → 动作）。
+ *  非 compact：完整按钮，先选日期（某天）再选部位/器械/动作。
+ *  compact：只针对某一天，直接选部位/器械/动作。 */
+function AddExerciseMenu({
+  days,
+  today,
   onPick,
   compact = false,
 }: {
-  parts: PartKey[];
-  movesByPart: Record<PartKey, { name: string; popularity: number }[]>;
-  onPick: (name: string) => void;
+  days: string[];
+  today: string;
+  onPick: (date: string, name: string) => void;
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [selPart, setSelPart] = useState<PartKey | null>(null);
+  const [date, setDate] = useState("");
+  const [part, setPart] = useState<PartKey | null>(null);
+  const [equip, setEquip] = useState<EquipmentGroupKey | "全部">("全部");
   const boxRef = useRef<HTMLDivElement | null>(null);
 
-  const moves = useMemo(() => (selPart ? movesByPart[selPart] ?? [] : []), [selPart, movesByPart]);
+  // 打开时初始化：非 compact 默认选今天（不在本周则第一个可选日）
+  function openMenu() {
+    setOpen(true);
+    if (!date) {
+      const target = days.includes(today) ? today : days[0];
+      setDate(target);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: Event) => {
       if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
         setOpen(false);
-        setSelPart(null);
+        setPart(null);
+        setEquip("全部");
       }
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
 
+  const moves = useMemo(() => {
+    if (!part) return [];
+    return movesByPartEquip(part, equip);
+  }, [part, equip]);
+
   function pickMove(name: string) {
-    onPick(name);
+    const d = compact ? days[0] : date;
+    if (d) onPick(d, name);
     setOpen(false);
-    setSelPart(null);
+    setPart(null);
+    setEquip("全部");
   }
 
-  if (compact) {
-    return (
-      <div ref={boxRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/10"
-        >
-          ＋ 加动作
-        </button>
+  return (
+    <div ref={boxRef} className="relative">
+      <button
+        type="button"
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        className={
+          compact
+            ? "shrink-0 rounded-md px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/10"
+            : "flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+        }
+      >
+        ＋ {compact ? "加动作" : "加动作"}
+      </button>
 
-        {open && (
-          <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
-            {selPart ? (
-              <>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
+          {/* 第一级：日期（仅非 compact 多天时显示） */}
+          {!compact && days.length > 1 && (
+            <div className="mb-2 flex flex-wrap gap-1">
+              {days.map((d) => (
                 <button
+                  key={d}
                   type="button"
-                  onClick={() => setSelPart(null)}
-                  className="mb-1 flex items-center gap-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+                  onClick={() => setDate(d)}
+                  className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
+                    date === d
+                      ? "bg-emerald-500/15 text-emerald-400"
+                      : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                  }`}
                 >
-                  ‹ 返回部位
+                  {weekdayCn(d)}
                 </button>
-                <ul className="max-h-72 overflow-y-auto">
-                  {moves.map((m) => (
+              ))}
+            </div>
+          )}
+
+          {/* 第二级：部位 */}
+          {!part ? (
+            <ul>
+              {PARTS.map((p) => (
+                <li key={p}>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setPart(p);
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                  >
+                    <span>{p}</span>
+                    <span className="text-[11px] text-zinc-600">›</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              {/* 返回部位 */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPart(null);
+                  setEquip("全部");
+                }}
+                className="mb-1 flex items-center gap-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+              >
+                ‹ 返回部位
+              </button>
+
+              {/* 第三级：器械大类 */}
+              <div className="mb-2 flex flex-wrap gap-1">
+                {(["全部", ...EQUIPMENT_GROUP_KEYS] as const).map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => setEquip(e as EquipmentGroupKey | "全部")}
+                    className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
+                      equip === e
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                    }`}
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+
+              {/* 动作列表 */}
+              <ul className="max-h-64 overflow-y-auto">
+                {moves.length === 0 ? (
+                  <li className="px-2 py-3 text-center text-[11px] text-zinc-600">
+                    这个部位没有「{equip}」类动作
+                  </li>
+                ) : (
+                  moves.map((m) => (
                     <li key={m.name}>
                       <button
                         type="button"
@@ -764,95 +818,10 @@ function MovePicker({
                         {m.name}
                       </button>
                     </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <ul>
-                {parts.map((p) => (
-                  <li key={p}>
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        setSelPart(p);
-                      }}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                    >
-                      <span>{p}</span>
-                      <span className="text-[11px] tabular-nums text-zinc-600">
-                        {movesByPart[p]?.length ?? 0} ›
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div ref={boxRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between rounded-lg bg-zinc-900 px-2.5 py-1.5 text-sm text-zinc-300 outline-none transition-colors hover:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
-      >
-        <span>{selPart ? `部位 · ${selPart}` : "选部位 → 选动作"}</span>
-        <span className="text-zinc-600">▾</span>
-      </button>
-
-      {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
-          {selPart ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setSelPart(null)}
-                className="mb-1 flex items-center gap-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
-              >
-                ‹ 返回部位
-              </button>
-              <ul className="max-h-72 overflow-y-auto">
-                {moves.map((m) => (
-                  <li key={m.name}>
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        pickMove(m.name);
-                      }}
-                      className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-                    >
-                      {m.name}
-                    </button>
-                  </li>
-                ))}
+                  ))
+                )}
               </ul>
             </>
-          ) : (
-            <ul>
-              {parts.map((p) => (
-                <li key={p}>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      setSelPart(p);
-                    }}
-                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                  >
-                    <span>{p}</span>
-                    <span className="text-[11px] tabular-nums text-zinc-600">
-                      {movesByPart[p]?.length ?? 0} ›
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
           )}
         </div>
       )}
