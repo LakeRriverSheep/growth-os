@@ -50,8 +50,16 @@ for (const t of tables) {
     console.log(`- ${t}: 0 行，跳过`);
     continue;
   }
-  // 目标表清空（幂等重跑）
-  await pool.query(`DELETE FROM \`${t}\``);
+  // 目标表清空（幂等重跑）；表不存在则跳过（历史遗留表，当前代码已不用）
+  try {
+    await pool.query(`DELETE FROM \`${t}\``);
+  } catch (e) {
+    if (e.code === "ER_NO_SUCH_TABLE") {
+      console.log(`- ${t}: 目标无此表，跳过`);
+      continue;
+    }
+    throw e;
+  }
 
   const cols = Object.keys(rows[0]);
   const colList = cols.map((c) => `\`${c}\``).join(", ");

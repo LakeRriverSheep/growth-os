@@ -18,7 +18,7 @@ const sections = [
     href: "/diet",
     emoji: "🍚",
     title: "饮食",
-    desc: "全天搭配 · 食材库",
+    desc: "三餐记录 · 每周回顾",
   },
   {
     href: "/write",

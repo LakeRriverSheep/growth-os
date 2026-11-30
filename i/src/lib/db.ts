@@ -172,6 +172,17 @@ const SCHEMA_MYSQL = `
     data TEXT NOT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+  CREATE TABLE IF NOT EXISTS meal_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    date VARCHAR(32) NOT NULL DEFAULT '',
+    meal VARCHAR(16) NOT NULL DEFAULT 'breakfast',
+    images MEDIUMTEXT,
+    note TEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_meal_date (date, meal),
+    INDEX idx_meal_date (date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 
 // ---------------- SQLite 建表语句（原样保留，本地/Turso 用） ----------------
@@ -341,6 +352,17 @@ const SCHEMA_SQLITE = `
     data TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
+
+  CREATE TABLE IF NOT EXISTS meal_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL DEFAULT '',
+    meal TEXT NOT NULL DEFAULT 'breakfast',
+    images TEXT DEFAULT '[]',
+    note TEXT DEFAULT '',
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(date, meal)
+  );
+  CREATE INDEX IF NOT EXISTS idx_meal_date ON meal_logs(date);
 `;
 
 type SqlValue = string | number | null;
