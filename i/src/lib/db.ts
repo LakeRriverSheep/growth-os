@@ -137,7 +137,7 @@ const SCHEMA_MYSQL = `
     id INT AUTO_INCREMENT PRIMARY KEY,
     date VARCHAR(32) NOT NULL DEFAULT '',
     meal VARCHAR(16) NOT NULL DEFAULT 'breakfast',
-    images MEDIUMTEXT,
+    images LONGTEXT,
     note TEXT,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_meal_date (date, meal),
@@ -320,6 +320,12 @@ let ready: Promise<void> | null = null;
 // 轻量迁移（仅 SQLite 用；MySQL 建表语句已含全部列）
 const MIGRATIONS: string[] = [];
 
+// MySQL 幂等迁移：处理老表结构升级（CREATE TABLE IF NOT EXISTS 不会改已存在的表）
+const MYSQL_MIGRATIONS: string[] = [
+  // 存原图 base64，MEDIUMTEXT 最大 16MB 不够 → LONGTEXT（最大 4GB）
+  "ALTER TABLE meal_logs MODIFY COLUMN images LONGTEXT",
+];
+
 // ---------------- SQLite → MySQL 方言自动转换 ----------------
 // 业务代码写的是 SQLite 语法，MySQL 模式下自动翻译，业务零改动。
 function toMysql(sql: string): string {
@@ -370,10 +376,21 @@ async function init(): Promise<void> {
       waitForConnections: true,
       connectionLimit: 10,
       charset: "utf8mb4",
-    });
+      // 存原图 base64（单图可达 20MB → base64 约 27MB），放开包大小上限
+      // （mysql2 连接级合法选项，类型定义未暴露，用断言）
+      maxAllowedPacket: 64 * 1024 * 1024,
+    } as import("mysql2/promise").PoolOptions & { maxAllowedPacket: number });
     // 验证连接 + 建表
     await mysqlPool.query("SELECT 1");
     await exec(SCHEMA_MYSQL);
+    // 幂等迁移：老表从 MEDIUMTEXT 升级到 LONGTEXT（存原图 base64，MEDIUMTEXT 16MB 不够）
+    for (const sql of MYSQL_MIGRATIONS) {
+      try {
+        await mysqlPool.query(sql);
+      } catch {
+        // 已升级或无关错误，忽略
+      }
+    }
     return;
   }
 

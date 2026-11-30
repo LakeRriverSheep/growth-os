@@ -88,8 +88,10 @@ export async function POST(req: NextRequest) {
       note,
     );
     return NextResponse.json({ ok: true, id });
-  } catch {
-    return jsonErr("保存记录失败", 500);
+  } catch (e) {
+    // 打印真实错误，便于定位（图片超长/列类型不足等）
+    console.error("[meals] save failed:", e);
+    return jsonErr("保存记录失败，可能是图片太大，请尝试压缩后重试", 500);
   }
 }
 
