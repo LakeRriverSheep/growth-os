@@ -101,19 +101,6 @@ const SCHEMA_MYSQL = `
     updated INT DEFAULT 0
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-  CREATE TABLE IF NOT EXISTS ielts_notes (
-    id VARCHAR(64) PRIMARY KEY,
-    kind VARCHAR(32) NOT NULL DEFAULT '',
-    scene VARCHAR(64) NOT NULL DEFAULT '',
-    type VARCHAR(16) NOT NULL DEFAULT '',
-    text VARCHAR(2000) NOT NULL DEFAULT '',
-    meaning TEXT,
-    syn TEXT,
-    note TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_ielts_notes (kind, scene)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
   CREATE TABLE IF NOT EXISTS daily_goals (
     date VARCHAR(32) NOT NULL,
     item VARCHAR(64) NOT NULL,
@@ -127,33 +114,6 @@ const SCHEMA_MYSQL = `
     \`key\` VARCHAR(64) PRIMARY KEY,
     done INT DEFAULT 0,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-  CREATE TABLE IF NOT EXISTS ielts_speaking (
-    id VARCHAR(64) PRIMARY KEY,
-    part VARCHAR(16) NOT NULL DEFAULT '',
-    question VARCHAR(2000) NOT NULL DEFAULT '',
-    status VARCHAR(32) NOT NULL DEFAULT 'new',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-  CREATE TABLE IF NOT EXISTS ielts_attempts (
-    id VARCHAR(64) PRIMARY KEY,
-    qid VARCHAR(64) NOT NULL DEFAULT '',
-    text TEXT,
-    seconds INT DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_ielts_attempts (qid)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-  CREATE TABLE IF NOT EXISTS ielts_writing (
-    id VARCHAR(64) PRIMARY KEY,
-    task VARCHAR(16) NOT NULL DEFAULT '',
-    topic VARCHAR(255),
-    qtype VARCHAR(64),
-    title VARCHAR(500),
-    content TEXT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
   CREATE TABLE IF NOT EXISTS journal_entries (
@@ -281,19 +241,6 @@ const SCHEMA_SQLITE = `
     updated INTEGER DEFAULT 0
   );
 
-  CREATE TABLE IF NOT EXISTS ielts_notes (
-    id TEXT PRIMARY KEY,
-    kind TEXT NOT NULL DEFAULT '',
-    scene TEXT NOT NULL DEFAULT '',
-    type TEXT NOT NULL DEFAULT '',
-    text TEXT NOT NULL DEFAULT '',
-    meaning TEXT DEFAULT '',
-    syn TEXT DEFAULT '',
-    note TEXT DEFAULT '',
-    created_at TEXT DEFAULT (datetime('now', 'localtime'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_ielts_notes ON ielts_notes(kind, scene);
-
   CREATE TABLE IF NOT EXISTS daily_goals (
     date TEXT NOT NULL,
     item TEXT NOT NULL,
@@ -307,33 +254,6 @@ const SCHEMA_SQLITE = `
     key TEXT PRIMARY KEY,
     done INTEGER DEFAULT 0,
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-  );
-
-  CREATE TABLE IF NOT EXISTS ielts_speaking (
-    id TEXT PRIMARY KEY,
-    part TEXT NOT NULL DEFAULT '',
-    question TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'new',
-    created_at TEXT DEFAULT (datetime('now', 'localtime'))
-  );
-
-  CREATE TABLE IF NOT EXISTS ielts_attempts (
-    id TEXT PRIMARY KEY,
-    qid TEXT NOT NULL DEFAULT '',
-    text TEXT DEFAULT '',
-    seconds INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now', 'localtime'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_ielts_attempts ON ielts_attempts(qid);
-
-  CREATE TABLE IF NOT EXISTS ielts_writing (
-    id TEXT PRIMARY KEY,
-    task TEXT NOT NULL DEFAULT '',
-    topic TEXT DEFAULT '',
-    qtype TEXT DEFAULT '',
-    title TEXT DEFAULT '',
-    content TEXT DEFAULT '',
-    created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
   CREATE TABLE IF NOT EXISTS journal_entries (
@@ -378,10 +298,7 @@ let mysqlPool: Pool | null = null;
 let ready: Promise<void> | null = null;
 
 // 轻量迁移（仅 SQLite 用；MySQL 建表语句已含全部列）
-const MIGRATIONS = [
-  "ALTER TABLE ielts_notes ADD COLUMN meaning TEXT DEFAULT ''",
-  "ALTER TABLE ielts_notes ADD COLUMN syn TEXT DEFAULT ''",
-];
+const MIGRATIONS: string[] = [];
 
 // ---------------- SQLite → MySQL 方言自动转换 ----------------
 // 业务代码写的是 SQLite 语法，MySQL 模式下自动翻译，业务零改动。

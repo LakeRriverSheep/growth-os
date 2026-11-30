@@ -41,31 +41,6 @@ export const goals: Goal[] = [
     ],
   },
   {
-    id: "ielts",
-    emoji: "🗣️",
-    title: "雅思",
-    desc: "口语 8.0（27 年考试）",
-    deadline: "2027",
-    progress: 0,
-    questions: [
-      {
-        key: "when",
-        question: "打算什么时候考？",
-        options: ["2027 上半年", "2027 下半年", "还没定"],
-      },
-      {
-        key: "time",
-        question: "每天能投入多少时间练口语？",
-        options: ["30 分钟", "1 小时", "2 小时以上"],
-      },
-      {
-        key: "weak",
-        question: "最弱的是哪块？",
-        options: ["Part 3 深度讨论", "流利度（说不顺）", "词汇/地道表达"],
-      },
-    ],
-  },
-  {
     id: "music",
     emoji: "🎹",
     title: "音乐",

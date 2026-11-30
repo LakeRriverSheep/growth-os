@@ -13,14 +13,6 @@ export type Quota = {
 // ① 每日量化目标（当天完成量 ≥ daily 记一次达成）
 export const QUOTAS: Quota[] = [
   {
-    key: "ielts",
-    label: "雅思",
-    unit: "小时",
-    daily: 3,
-    week: 5,
-    how: "分板块练：听力精听 / 阅读精读 / 口语录音 / 写作仿写，每天 3 小时以上",
-  },
-  {
     key: "fitness",
     label: "健身",
     unit: "小时",

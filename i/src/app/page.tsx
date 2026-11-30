@@ -9,12 +9,6 @@ const sections = [
     desc: "吃练计划 · 打卡",
   },
   {
-    href: "/goal/english",
-    emoji: "📖",
-    title: "雅思",
-    desc: "备考计划",
-  },
-  {
     href: "/diet",
     emoji: "🍚",
     title: "饮食",
