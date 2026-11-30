@@ -1,5 +1,6 @@
 "use client";
-import { memo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { monthDayCn, toMin, weekdayCn } from "@/lib/date";
 import {
   KIND_META,
@@ -139,7 +140,6 @@ export const DayColumn = memo(function DayColumn({
             key={b.key}
             b={b}
             hourH={hourH}
-            contentH={contentH}
             open={openKey === b.key}
             onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
             onEdit={onEdit}
@@ -299,19 +299,18 @@ function TimeBlock({
 }
 
 /** 打包块：同一时段重叠 ≥3 个日程时收成一个块。
- *  点一下在**原地**展开一张卡片（覆盖下面的日程，不弹全局面板），再点同一个块收起。
- *  卡片优先向下展开，底部放不下就翻到块上方。 */
+ *  点一下展开一张卡片，**盖在这个块自己身上**（不往下挤、不弹全局面板），再点一次收起。
+ *  卡片用 portal + position:fixed 定位，所以能横向溢出到相邻日期列、纵向盖住其他日程，
+ *  只受视口边界约束。 */
 function GroupBlock({
   b,
   hourH,
-  contentH,
   open,
   onToggle,
   onEdit,
 }: {
   b: DayBlock;
   hourH: number;
-  contentH: number;
   open: boolean;
   onToggle: () => void;
   onEdit: (ev: PlanEvent) => void;
@@ -321,15 +320,89 @@ function GroupBlock({
   const px = ((toMin(b.end) - toMin(b.start)) / 60) * hourH;
   const oneLine = px < 38;
 
-  // 估算展开卡高度，判断往哪边展开
-  const estH = 46 + items.length * 52;
-  const bottomPx = ((b.top + b.height) / 100) * contentH;
-  const openUp = bottomPx + estH > contentH - 8 && b.top > 12;
-  const cardMax = Math.min(estH, contentH * 0.72);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxH: number;
+    minH: number;
+  } | null>(null);
+
+  /** 贴着块的顶部对齐 → 卡片直接压在这个块上；块靠边时钳进视口内。
+   *  高度下限 = 块本身的高度，保证整个打包块被盖住、不漏边。 */
+  const measure = useCallback(() => {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    // 手机上一天占满整屏时，块本身就接近全宽 —— 卡片干脆贴边铺满，别留一条不对称的缝
+    const nearFull = r.width > vw * 0.7;
+    const width = nearFull ? vw - 4 : Math.min(Math.max(340, r.width + 10), vw - 12);
+    // 估算卡片高度：头部 42 + 每行 52
+    const estH = 42 + items.length * 52;
+    const maxH = Math.min(Math.max(estH, r.height + 8), vh - 88);
+    const minH = Math.min(r.height, maxH);
+    let left = nearFull ? 2 : r.left + r.width / 2 - width / 2;
+    if (!nearFull) {
+      left = Math.max(12, Math.min(left, vw - width - 12));
+      // 横向也必须盖住这个块：居中会露出块的左右边，必要时贴着视口边挪过去
+      left = Math.max(2, Math.min(left, r.left, vw - width - 2));
+      if (left + width < r.right) left = Math.max(2, Math.min(r.right - width, vw - width - 2));
+    }
+    // 和块顶对齐（覆盖它），但不许顶进页面顶部那条 header
+    let top = Math.max(64, r.top);
+    top = Math.max(64, Math.min(top, vh - maxH - 12));
+    setPos({ left, top, width, maxH, minH });
+  }, [items.length]);
+
+  useEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    measure();
+    // 滚动/旋屏时跟着块走（capture 才能收到内层滚动容器的 scroll）
+    const onMove = () => measure();
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [open, measure]);
+
+  /** 点卡片外面 / 按 Esc 也收起，省得还得回头找那个「收起」 */
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: Event) => {
+      const card = cardRef.current;
+      if (!card || card.contains(e.target as Node)) return;
+      const btn = btnRef.current;
+      if (btn && btn.contains(e.target as Node)) return;
+      onToggle();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onToggle();
+    };
+    // 延后一帧再挂，避免把「刚打开的这一下 pointerdown」当成点外部
+    const t = window.setTimeout(() => {
+      document.addEventListener("pointerdown", onDown, true);
+      document.addEventListener("keydown", onKey);
+    }, 0);
+    return () => {
+      window.clearTimeout(t);
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onToggle]);
 
   return (
     <>
       <button
+        ref={btnRef}
         type="button"
         onClick={onToggle}
         title={`${items.length} 个日程，点击展开`}
@@ -370,55 +443,64 @@ function GroupBlock({
         )}
       </button>
 
-      {open && (
-        <div
-          className="absolute inset-x-[2px] z-40 overflow-hidden rounded-[8px] border border-zinc-600 bg-zinc-900 shadow-2xl shadow-black/80"
-          style={{
-            ...(openUp
-              ? { bottom: `calc(${100 - b.top}% + 2px)` }
-              : { top: `calc(${b.top + b.height}% + 2px)` }),
-            maxHeight: cardMax,
-            animation: "fadein 120ms ease-out",
-          }}
-        >
-          <div className="flex items-center justify-between border-b border-zinc-800 px-2 py-1.5">
-            <span className="text-[11px] tabular-nums text-zinc-400">
-              {b.start}–{b.end} · {items.length} 个
-            </span>
-            <button
-              type="button"
-              onClick={onToggle}
-              className="shrink-0 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+      {open && pos
+        ? createPortal(
+            <div
+              ref={cardRef}
+              role="dialog"
+              aria-label={`${items.length} 个日程详情`}
+              className="fixed z-[80] flex flex-col overflow-hidden rounded-[10px] border border-zinc-600 bg-zinc-900 shadow-2xl shadow-black/90"
+              style={{
+                left: pos.left,
+                top: pos.top,
+                width: pos.width,
+                minHeight: pos.minH,
+                maxHeight: pos.maxH,
+                animation: "fadein 120ms ease-out",
+              }}
             >
-              收起
-            </button>
-          </div>
-          <div className="overflow-y-auto" style={{ maxHeight: cardMax - 34 }}>
-            {items.map((it) => (
-              <button
-                key={it.key}
-                type="button"
-                onClick={it.event ? () => onEdit(it.event!) : undefined}
-                className={`flex w-full items-start gap-2 px-2 py-1.5 text-left ${
-                  it.event ? "hover:bg-zinc-800/70" : "cursor-default"
-                }`}
-              >
-                <span className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${KIND_META[it.kind].dot}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-medium leading-4 text-zinc-100">
-                    {it.title}
-                  </span>
-                  <span className="block truncate text-[11px] leading-4 tabular-nums text-zinc-500">
-                    {it.start}–{it.end}
-                    {it.weeks ? ` · ${it.weeks}` : ""}
-                    {it.sub ? ` · ${it.sub}` : ""}
-                  </span>
+              <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2">
+                <span className="truncate text-[11px] tabular-nums text-zinc-400">
+                  {b.start}–{b.end} · {items.length} 个
                 </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={onToggle}
+                  className="shrink-0 rounded px-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+                >
+                  收起
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: pos.maxH - 34 }}>
+                {items.map((it) => (
+                  <button
+                    key={it.key}
+                    type="button"
+                    onClick={it.event ? () => onEdit(it.event!) : undefined}
+                    className={`flex w-full items-start gap-2 px-3 py-2 text-left ${
+                      it.event ? "hover:bg-zinc-800/70" : "cursor-default"
+                    }`}
+                  >
+                    <span
+                      className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${KIND_META[it.kind].dot}`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12px] font-medium leading-4 text-zinc-100">
+                        {it.title}
+                      </span>
+                      <span className="block truncate text-[11px] leading-4 tabular-nums text-zinc-500">
+                        {it.start}–{it.end}
+                        {it.weeks ? ` · ${it.weeks}` : ""}
+                        {it.sub ? ` · ${it.sub}` : ""}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
