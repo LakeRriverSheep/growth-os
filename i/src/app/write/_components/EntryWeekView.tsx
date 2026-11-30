@@ -4,9 +4,15 @@ import Link from "next/link";
 import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, type DailyEntry } from "@/lib/entries";
 
-function firstLine(content: string): string {
-  const line = content.split("\n").find((l) => l.trim()) ?? "";
-  return line.trim();
+/** 反思内容是 `【标签】\n内容` 格式，展示时剥掉标签行，只留回答 */
+function previewOf(content: string): string {
+  const text = content
+    .split("\n")
+    .filter((l) => !/^【[^】]*】$/.test(l.trim())) // 去掉纯标签行
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+    .join("\n");
+  return text;
 }
 
 export default function EntryWeekView({
@@ -58,7 +64,7 @@ export default function EntryWeekView({
   const isThisWeek = monday === mondayOf(today);
 
   return (
-    <main className="w-full px-4 pb-16 pt-4 sm:px-6">
+    <main className="flex min-h-[calc(100dvh-57px)] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
       {/* 周切换 */}
       <div className="mb-4 flex items-center justify-between">
         <button
@@ -93,15 +99,15 @@ export default function EntryWeekView({
       {loading ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : (
-        /* 横向 7 天 */
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        /* 横向 7 天：grid 等宽占满，每张卡片撑满剩余高度 */
+        <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 sm:gap-3">
           {days.map((date) => {
             const isToday = date === today;
             return (
               <Link
                 key={date}
                 href={`/write/${date}`}
-                className={`w-48 shrink-0 rounded-2xl border p-3 transition-colors ${
+                className={`flex min-h-0 flex-col rounded-2xl border p-3 transition-colors ${
                   isToday
                     ? "border-amber-500/50 bg-zinc-900/60"
                     : "border-zinc-800 bg-zinc-900/30 hover:border-zinc-600"
@@ -111,21 +117,24 @@ export default function EntryWeekView({
                   <p className="text-sm font-semibold">{weekdayCn(date)}</p>
                   <p className="text-xs text-zinc-500">{monthDayCn(date)}</p>
                 </div>
-                <div className="space-y-2">
+                <div className="flex min-h-0 flex-1 flex-col gap-2">
                   {ENTRY_TYPES.map((type) => {
                     const entry = entryFor(date, type);
-                    const line = entry ? firstLine(entry.content) : "";
+                    const text = entry ? previewOf(entry.content) : "";
                     return (
-                      <div key={type} className="rounded-lg bg-zinc-950/40 p-2">
-                        <p className="text-[11px] text-zinc-500">
+                      <div
+                        key={type}
+                        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-zinc-950/40 p-2"
+                      >
+                        <p className="shrink-0 text-[11px] text-zinc-500">
                           {ENTRY_EMOJI[type]} {ENTRY_LABELS[type]}
                         </p>
-                        {line ? (
-                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 text-zinc-300">
-                            {line}
+                        {text ? (
+                          <p className="mt-1 min-h-0 flex-1 overflow-hidden text-[12px] leading-5 text-zinc-300">
+                            {text}
                           </p>
                         ) : (
-                          <p className="mt-0.5 text-[11px] text-zinc-600">未记录</p>
+                          <p className="mt-1 text-[11px] text-zinc-600">未记录</p>
                         )}
                       </div>
                     );
