@@ -106,6 +106,8 @@ export const DayColumn = memo(function DayColumn({
   onDrop?: (date: string, hour: number, text: string) => void;
 }) {
   const spanMin = Math.max(1, range.endMin - range.startMin);
+  /** 当前展开的打包块（同一列一次只展开一个） */
+  const [openKey, setOpenKey] = useState<string | null>(null);
 
   return (
     <div
@@ -131,16 +133,28 @@ export const DayColumn = memo(function DayColumn({
         />
       ))}
 
-      {blocks.map((b) => (
-        <TimeBlock
-          key={b.key}
-          b={b}
-          hourH={hourH}
-          dimmed={!!draggingKey && b.key === draggingKey}
-          onEdit={onEdit}
-          onDown={onBlockDown ? (e) => onBlockDown(e, b, date) : undefined}
-        />
-      ))}
+      {blocks.map((b) =>
+        b.group ? (
+          <GroupBlock
+            key={b.key}
+            b={b}
+            hourH={hourH}
+            contentH={contentH}
+            open={openKey === b.key}
+            onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
+            onEdit={onEdit}
+          />
+        ) : (
+          <TimeBlock
+            key={b.key}
+            b={b}
+            hourH={hourH}
+            dimmed={!!draggingKey && b.key === draggingKey}
+            onEdit={onEdit}
+            onDown={onBlockDown ? (e) => onBlockDown(e, b, date) : undefined}
+          />
+        ),
+      )}
 
       {/* 拖动落点：虚线框 + 目标起止时间 */}
       {hint && (
@@ -281,5 +295,130 @@ function TimeBlock({
         </>
       )}
     </button>
+  );
+}
+
+/** 打包块：同一时段重叠 ≥3 个日程时收成一个块。
+ *  点一下在**原地**展开一张卡片（覆盖下面的日程，不弹全局面板），再点同一个块收起。
+ *  卡片优先向下展开，底部放不下就翻到块上方。 */
+function GroupBlock({
+  b,
+  hourH,
+  contentH,
+  open,
+  onToggle,
+  onEdit,
+}: {
+  b: DayBlock;
+  hourH: number;
+  contentH: number;
+  open: boolean;
+  onToggle: () => void;
+  onEdit: (ev: PlanEvent) => void;
+}) {
+  const meta = KIND_META[b.kind];
+  const items = b.group ?? [];
+  const px = ((toMin(b.end) - toMin(b.start)) / 60) * hourH;
+  const oneLine = px < 38;
+
+  // 估算展开卡高度，判断往哪边展开
+  const estH = 46 + items.length * 52;
+  const bottomPx = ((b.top + b.height) / 100) * contentH;
+  const openUp = bottomPx + estH > contentH - 8 && b.top > 12;
+  const cardMax = Math.min(estH, contentH * 0.72);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onToggle}
+        title={`${items.length} 个日程，点击展开`}
+        className={`absolute z-10 overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left ${meta.bg} ${
+          meta.edge
+        } ${open ? "ring-1 ring-white/50" : ""}`}
+        style={{
+          top: `${b.top}%`,
+          height: `calc(${b.height}% - 3px)`,
+          left: "2px",
+          width: "calc(100% - 4px)",
+        }}
+      >
+        <span className={`pointer-events-none absolute inset-y-0 left-0 w-[4px] ${meta.dot}`} />
+
+        {oneLine ? (
+          <span className="flex items-baseline gap-1.5 overflow-hidden text-[11px] leading-4">
+            <span className="truncate font-semibold text-white">{b.count} 个日程</span>
+            <span className="shrink-0 tabular-nums text-white/55">
+              {b.start}–{b.end}
+            </span>
+          </span>
+        ) : (
+          <>
+            <span className="flex items-baseline gap-1.5 overflow-hidden">
+              <span className="truncate text-[12px] font-semibold leading-4 text-white">
+                {b.count} 个日程
+              </span>
+              <span className="shrink-0 text-[11px] leading-4 text-white/50">点开</span>
+            </span>
+            <span className="block truncate text-[11px] leading-4 tabular-nums text-white/60">
+              {b.start}–{b.end}
+            </span>
+            {px >= 60 && b.sub && (
+              <span className="block truncate text-[11px] leading-4 text-white/45">{b.sub}</span>
+            )}
+          </>
+        )}
+      </button>
+
+      {open && (
+        <div
+          className="absolute inset-x-[2px] z-40 overflow-hidden rounded-[8px] border border-zinc-600 bg-zinc-900 shadow-2xl shadow-black/80"
+          style={{
+            ...(openUp
+              ? { bottom: `calc(${100 - b.top}% + 2px)` }
+              : { top: `calc(${b.top + b.height}% + 2px)` }),
+            maxHeight: cardMax,
+            animation: "fadein 120ms ease-out",
+          }}
+        >
+          <div className="flex items-center justify-between border-b border-zinc-800 px-2 py-1.5">
+            <span className="text-[11px] tabular-nums text-zinc-400">
+              {b.start}–{b.end} · {items.length} 个
+            </span>
+            <button
+              type="button"
+              onClick={onToggle}
+              className="shrink-0 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+            >
+              收起
+            </button>
+          </div>
+          <div className="overflow-y-auto" style={{ maxHeight: cardMax - 34 }}>
+            {items.map((it) => (
+              <button
+                key={it.key}
+                type="button"
+                onClick={it.event ? () => onEdit(it.event!) : undefined}
+                className={`flex w-full items-start gap-2 px-2 py-1.5 text-left ${
+                  it.event ? "hover:bg-zinc-800/70" : "cursor-default"
+                }`}
+              >
+                <span className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${KIND_META[it.kind].dot}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] font-medium leading-4 text-zinc-100">
+                    {it.title}
+                  </span>
+                  <span className="block truncate text-[11px] leading-4 tabular-nums text-zinc-500">
+                    {it.start}–{it.end}
+                    {it.weeks ? ` · ${it.weeks}` : ""}
+                    {it.sub ? ` · ${it.sub}` : ""}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

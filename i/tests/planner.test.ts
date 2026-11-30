@@ -372,3 +372,78 @@ test("拖拽落点：整块不出界，轴尾按 24 分钟压回来", () => {
   assert.equal(snapDropStart(10 * 60 + 50, 0, 60, 7 * 60, { startMin: 7 * 60, endMin: 11 * 60 }), 10 * 60);
   void FULL_RANGE;
 });
+
+// ── 同一时段打包 ──────────────────────────────────────────────
+const mkEv = (id: number, start: string, end: string, title: string): PlanEvent => ({
+  id,
+  date: "2026-09-16",
+  start,
+  end,
+  title,
+  kind: "life",
+  note: "",
+  weekly: false,
+});
+
+test("同一时段 3 个事件：打包成一个块，占满整列，点开才展开", () => {
+  const events = [
+    mkEv(11, "10:00", "11:00", "背单词"),
+    mkEv(12, "10:00", "11:00", "听力"),
+    mkEv(13, "10:10", "11:10", "写作"),
+  ];
+  const blocks = buildDay("2026-09-16", [], events, 80);
+
+  assert.equal(blocks.length, 1);
+  const g = blocks[0];
+  assert.equal(g.count, 3);
+  assert.equal(g.group?.length, 3);
+  assert.equal(g.title, "3 个日程");
+  // 打包块占满整列，不再被分成 1/3 宽
+  assert.equal(g.col, 0);
+  assert.equal(g.cols, 1);
+  // 时间范围取簇内最早开始 → 最晚结束
+  assert.equal(g.start, "10:00");
+  assert.equal(g.end, "11:10");
+  // 打包块本身不是单条日程：不可拖、不可当事件编辑
+  assert.equal(g.event, null);
+  // 子事件按开始时间排好，内容一条不少
+  assert.deepEqual(
+    g.group?.map((b) => b.title),
+    ["背单词", "听力", "写作"],
+  );
+});
+
+test("只有 2 个重叠时仍然并排分列，不打包", () => {
+  const events = [mkEv(21, "10:00", "11:00", "背单词"), mkEv(22, "10:00", "11:00", "听力")];
+  const blocks = buildDay("2026-09-16", [], events, 80);
+
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(
+    blocks.map((b) => [b.col, b.cols]),
+    [
+      [0, 2],
+      [1, 2],
+    ],
+  );
+  assert.equal(blocks[0].group, undefined);
+});
+
+test("4 个重叠打包成 1 块，且不吞掉相邻时段的日程", () => {
+  const events = [
+    mkEv(31, "10:00", "11:00", "A"),
+    mkEv(32, "10:00", "11:00", "B"),
+    mkEv(33, "10:00", "11:00", "C"),
+    mkEv(34, "10:05", "11:00", "D"),
+    mkEv(35, "12:00", "13:00", "午休"),
+  ];
+  const blocks = buildDay("2026-09-16", [], events, 80);
+
+  assert.equal(blocks.length, 2);
+  const g = blocks.find((b) => b.group)!;
+  assert.equal(g.count, 4);
+  assert.equal(g.end, "11:00");
+  // 12:00 的午休仍然是独立块，整列宽
+  const rest = blocks.find((b) => b.title === "午休")!;
+  assert.equal(rest.cols, 1);
+  assert.ok(rest.top > g.top + g.height - 0.01, "午休应在打包块下方");
+});

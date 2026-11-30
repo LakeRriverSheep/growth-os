@@ -141,10 +141,19 @@ export function axisRange(start: string, end: string): { s: number; e: number } 
 }
 
 // ── 重叠布局 ────────────────────────────────────────────────
-export type Placed<E> = { item: E; col: number; cols: number };
+export type Placed<E> = {
+  item: E;
+  col: number;
+  cols: number;
+  /** 连通簇编号：同一次重叠关系里的块共用一个值，供上层决定要不要打包 */
+  cluster: number;
+};
 
 /** 事件块最小可视高度（px）：短事件也至少撑到能显示「标题 + 起止时间」一行的高度，不再被裁成细条 */
 export const MIN_BLOCK_PX = 30;
+
+/** 同一时段重叠到这个数量，就不再并排分列（会窄得看不清），改成打包成一个块，点开看详情 */
+export const MERGE_MIN = 3;
 
 /**
  * 同一列里时间上「真正撞到一起」的日程并排摆放。
@@ -173,6 +182,7 @@ export function layoutColumn<E extends { start: string; end: string }>(
 
   const out: Placed<E>[] = [];
   let cluster: { item: E; col: number }[] = [];
+  let clusterSeq = 0;
   // 每列两个终点：真实结束（长事件找列用）、视觉终点（短事件找列用）
   let colTrueEnd: number[] = [];
   let colVe: number[] = [];
@@ -180,8 +190,10 @@ export function layoutColumn<E extends { start: string; end: string }>(
   let clusterVe = -1;
 
   const flush = () => {
+    if (!cluster.length) return;
     const cols = Math.max(1, colVe.length);
-    for (const c of cluster) out.push({ item: c.item, col: c.col, cols });
+    const id = clusterSeq++;
+    for (const c of cluster) out.push({ item: c.item, col: c.col, cols, cluster: id });
     cluster = [];
     colTrueEnd = [];
     colVe = [];
@@ -232,6 +244,10 @@ export type DayBlock = {
   height: number;
   col: number;
   cols: number;
+  /** 打包块：同一时段 ≥ MERGE_MIN 个事件被塞进这一个块里，点开才展开 */
+  group?: DayBlock[];
+  /** 打包块里的事件数（列表角标用） */
+  count?: number;
 };
 
 /** "4-18双" → "双周"；每周的课返回空串 */
@@ -330,32 +346,73 @@ export function buildDay(
 
   const span = spanOf(range);
 
-  return placed
-    .map((p) => {
-      const raw = p.item.raw;
-      const s = raw.s;
-      const e = raw.e;
-      // 短事件的高度撑到至少 minDurMin：优先向下扩，顶到可视范围底部就把整块上移补足，保证不被裁。
-      const visDur = Math.min(minDurMin, span);
-      let topMin = s;
-      let botMin = Math.min(range.endMin, Math.max(e, s + visDur));
-      if (botMin - topMin < visDur) {
-        topMin = Math.max(range.startMin, botMin - visDur);
-      }
-      return {
-        key: raw.key,
-        event: raw.event,
-        title: raw.title,
-        sub: raw.sub,
-        weeks: raw.weeks,
-        kind: raw.kind,
-        start: raw.start,
-        end: raw.end,
-        top: pctTop(topMin, range),
-        height: pctHeight(topMin, botMin, range),
-        col: p.col,
-        cols: p.cols,
-      };
-    })
-    .sort((a, b) => a.top - b.top);
+  const blocks: DayBlock[] = placed.map((p) => {
+    const raw = p.item.raw;
+    const s = raw.s;
+    const e = raw.e;
+    // 短事件的高度撑到至少 minDurMin：优先向下扩，顶到可视范围底部就把整块上移补足，保证不被裁。
+    const visDur = Math.min(minDurMin, span);
+    let topMin = s;
+    let botMin = Math.min(range.endMin, Math.max(e, s + visDur));
+    if (botMin - topMin < visDur) {
+      topMin = Math.max(range.startMin, botMin - visDur);
+    }
+    return {
+      key: raw.key,
+      event: raw.event,
+      title: raw.title,
+      sub: raw.sub,
+      weeks: raw.weeks,
+      kind: raw.kind,
+      start: raw.start,
+      end: raw.end,
+      top: pctTop(topMin, range),
+      height: pctHeight(topMin, botMin, range),
+      col: p.col,
+      cols: p.cols,
+    };
+  });
+
+  // 把「同时重叠 ≥ MERGE_MIN 个」的簇打包成一个块：
+  // 并排分到 3 列以上时每列只剩 1/3 宽，标题全被截断，不如收成一个可点开的块。
+  const clusters = new Map<number, DayBlock[]>();
+  const clusterCols = new Map<number, number>();
+  placed.forEach((p, i) => {
+    clusterCols.set(p.cluster, p.cols);
+    const arr = clusters.get(p.cluster);
+    if (arr) arr.push(blocks[i]);
+    else clusters.set(p.cluster, [blocks[i]]);
+  });
+
+  const out: DayBlock[] = [];
+  for (const [cid, list] of clusters) {
+    if ((clusterCols.get(cid) ?? 1) < MERGE_MIN) {
+      for (const b of list) out.push(b);
+      continue;
+    }
+    const items = [...list].sort((a, b) => a.top - b.top);
+    const top = Math.max(0, Math.min(...items.map((b) => b.top)));
+    // 底部钳到 100%：短事件被撑高后可能算到 100 之外，不裁就会顶出列
+    const bottom = Math.min(100, Math.max(...items.map((b) => b.top + b.height)));
+    const head = items[0];
+    const tailMin = Math.max(...items.map((b) => toMin(b.end)));
+    const preview = items.map((b) => b.title);
+    out.push({
+      key: `g:${date}:${cid}`,
+      event: null,
+      title: `${items.length} 个日程`,
+      sub: preview.slice(0, 2).join("、") + (preview.length > 2 ? " 等" : ""),
+      kind: head.kind,
+      start: head.start,
+      end: fromMin(tailMin),
+      top,
+      height: bottom - top,
+      col: 0,
+      cols: 1,
+      group: items,
+      count: items.length,
+    });
+  }
+
+  return out.sort((a, b) => a.top - b.top);
 }
