@@ -6,6 +6,7 @@ import { safeJson, isDateStr, strField, jsonErr } from "@/lib/http";
 // /api/exercise-logs?date=2026-09-06&name=杠铃平板卧推  → 单个动作
 // POST body: { date, name, checked?, weight?, reps?, sets? }
 // → 单条 upsert，刷新不丢
+// DELETE /api/exercise-logs?date=...&name=...  → 删掉某个动作
 export async function GET(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date");
   const name = req.nextUrl.searchParams.get("name");
@@ -66,5 +67,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   } catch {
     return jsonErr("保存动作记录失败，请稍后重试", 500);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const date = req.nextUrl.searchParams.get("date") ?? "";
+  const name = req.nextUrl.searchParams.get("name") ?? "";
+  if (!isDateStr(date) || !name) {
+    return jsonErr("date 与 name 必填（date 格式 YYYY-MM-DD）");
+  }
+  try {
+    await dbRun("DELETE FROM exercise_logs WHERE date = ? AND exercise_name = ?", date, name);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return jsonErr("删除动作失败，请稍后重试", 500);
   }
 }
