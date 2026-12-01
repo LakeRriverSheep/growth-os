@@ -239,10 +239,10 @@ export function MarkdownEditor({
           placeholder={placeholder}
           autoFocus={autoFocus}
           rows={1}
-          className="w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
+          className="min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
         />
       ) : (
-        <div className="w-full">
+        <div className="min-h-[40dvh] w-full">
           {value.trim() ? (
             <Markdown source={value} />
           ) : (
