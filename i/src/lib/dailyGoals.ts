@@ -1,37 +1,13 @@
-// 每日目标：量化目标 + 厉害的人的具体行为 + 认知/见识/能力清单
-// 量化目标的 value 存 daily_goals（按天），行为与清单勾选存 check_items（item 前缀 me:）
+// 每日目标：厉害的人的具体行为 + 认知/见识/能力清单
+// 行为勾选存 check_items（item 前缀 me:beh:），能力清单勾选存 me_flags（key）
+// 列表本身（含增删）存 identity 表 key='lists'，由 /api/lists 读写
 
-export type Quota = {
-  key: string;
-  label: string;
-  unit: string; // 小时 / 节
-  daily: number; // 每日目标量
-  week: number; // 每周至少达成次数，0 = 不限
-  how: string;
-};
-
-// ① 每日量化目标（当天完成量 ≥ daily 记一次达成）
-export const QUOTAS: Quota[] = [
-  {
-    key: "fitness",
-    label: "健身",
-    unit: "小时",
-    daily: 1.5,
-    week: 3,
-    how: "力量训练日优先，有氧日补足；每次至少 1.5 小时",
-  },
-  {
-    key: "study",
-    label: "专业课",
-    unit: "节",
-    daily: 1,
-    week: 0,
-    how: "软件工程网课每天至少认真听完 1 节，不快进、不二倍速糊弄",
-  },
-];
+export type BehaviorItem = { key: string; label: string; desc: string };
+export type CompetenceItem = { key: string; label: string; desc: string };
+export type CompetenceGroup = { group: string; items: CompetenceItem[] };
 
 // ② 厉害的人每天会做的具体行为（不是口号，是可勾选的动作）
-export const BEHAVIORS: { key: string; label: string; desc: string }[] = [
+export const BEHAVIORS: BehaviorItem[] = [
   {
     key: "top3",
     label: "起床先定 3 件必做",
@@ -85,8 +61,7 @@ export const BEHAVIORS: { key: string; label: string; desc: string }[] = [
 ];
 
 // ③ 认知 · 见识 · 能力清单：长期建档，达成即勾（不是每天刷，是一年建起来的资产）
-export const COMPETENCE: { group: string; items: { key: string; label: string; desc: string }[] }[] =
-  [
+export const COMPETENCE: CompetenceGroup[] = [
     {
       group: "认知 · 怎么想",
       items: [

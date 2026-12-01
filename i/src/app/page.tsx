@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-// 首页 = I 的入口：大板块导航。日常高频视图在 /planner（周计划）。
+// 首页 = I 的入口：大板块导航。所有板块统一成同一套卡片样式、统一高度，不长短不一。
 const sections = [
   {
     href: "/goal/fitness",
@@ -28,6 +28,10 @@ const sections = [
   },
 ];
 
+// 统一卡片：图标 + 标题 + 一行说明 + 右侧箭头，固定高度
+const cardCls =
+  "flex h-24 flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600";
+
 export default function Home() {
   return (
     <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
@@ -38,47 +42,43 @@ export default function Home() {
       </header>
 
       <main className="flex-1 px-5 pb-10 pt-4">
-        {/* 周计划（每日高频入口） */}
+        {/* 周计划（每日高频入口）——与其它卡片同高 */}
         <Link
           href="/planner"
-          className="block rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 transition-colors hover:border-zinc-600"
+          className={`${cardCls} h-auto min-h-24`}
         >
           <div className="flex items-center justify-between">
             <p className="text-lg font-semibold">🗓 今日 · 周计划</p>
             <span className="text-xs text-zinc-500">课表 · 日程 →</span>
           </div>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">
-            一周全见，点空格排日程。
-          </p>
+          <p className="text-xs leading-5 text-zinc-500">一周全见，点空格排日程。</p>
         </Link>
 
-        {/* 大板块网格 */}
+        {/* 大板块网格：统一 2 列（移动）/ 3 列（桌面），同高卡片 */}
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {sections.map((s) => (
-            <Link
-              key={s.title}
-              href={s.href}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600"
-            >
-              <span className="text-2xl">{s.emoji}</span>
-              <h2 className="mt-2 text-base font-semibold">{s.title}</h2>
-              <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">{s.desc}</p>
+            <Link key={s.title} href={s.href} className={cardCls}>
+              <div className="flex items-start justify-between">
+                <span className="text-2xl">{s.emoji}</span>
+                <span className="text-xs text-zinc-600">→</span>
+              </div>
+              <div>
+                <h2 className="text-base font-semibold">{s.title}</h2>
+                <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">{s.desc}</p>
+              </div>
             </Link>
           ))}
 
-          {/* 我：占满一行，内含三个子入口 */}
+          {/* 我：占满整行，与其它卡片同一套样式 */}
           <Link
             href="/me"
-            className="col-span-2 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600 sm:col-span-3"
+            className={`${cardCls} col-span-2 h-auto min-h-24 sm:col-span-3`}
           >
             <div className="flex items-center justify-between">
-              <div>
-                <span className="text-2xl">🧭</span>
-                <h2 className="mt-2 text-base font-semibold">我</h2>
-              </div>
+              <p className="text-lg font-semibold">🧭 我</p>
               <span className="text-xs text-zinc-500">身份层 →</span>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2">
               {["我想成为的人", "我应该做的", "我不应该做的"].map((t) => (
                 <span
                   key={t}

@@ -1,0 +1,255 @@
+"use client";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+
+// 轻量 Markdown 渲染：支持标题、粗体、斜体、行内代码、代码块、引用、列表、链接、分隔线。
+// 输出 React 元素（已做 HTML 转义，防 XSS）。
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+// 行内语法：粗体 **x**、斜体 *x*、行内代码 `x`、链接 [text](url)
+function renderInline(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  // 先转义，再在安全字符串上匹配
+  const esc = escapeHtml(text);
+  // 用占位方式处理：先处理链接，再处理其他
+  const regex =
+    /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]*\]\([^)]*\))/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let idx = 0;
+  while ((m = regex.exec(esc)) !== null) {
+    if (m.index > last) nodes.push(esc.slice(last, m.index));
+    const tok = m[0];
+    if (tok.startsWith("**")) {
+      nodes.push(<strong key={idx++}>{tok.slice(2, -2)}</strong>);
+    } else if (tok.startsWith("`")) {
+      nodes.push(
+        <code key={idx++} className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[0.85em]">
+          {tok.slice(1, -1)}
+        </code>,
+      );
+    } else if (tok.startsWith("*")) {
+      nodes.push(<em key={idx++}>{tok.slice(1, -1)}</em>);
+    } else {
+      // 链接
+      const lm = /^\[([^\]]*)\]\(([^)]*)\)$/.exec(tok);
+      if (lm) {
+        nodes.push(
+          <a
+            key={idx++}
+            href={lm[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sky-400 underline underline-offset-2 hover:text-sky-300"
+          >
+            {lm[1]}
+          </a>,
+        );
+      } else {
+        nodes.push(tok);
+      }
+    }
+    last = m.index + tok.length;
+  }
+  if (last < esc.length) nodes.push(esc.slice(last));
+  return nodes;
+}
+
+export function Markdown({ source }: { source: string }) {
+  const html = useMemo(() => render(source), [source]);
+  return <div className="markdown-body space-y-3 text-zinc-200">{html}</div>;
+}
+
+function render(source: string): React.ReactNode[] {
+  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const out: React.ReactNode[] = [];
+  let i = 0;
+  let idx = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // 代码块
+    if (line.trim().startsWith("```")) {
+      const buf: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        buf.push(lines[i]);
+        i++;
+      }
+      i++; // 跳过结尾 ```
+      out.push(
+        <pre key={idx++} className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 text-[13px] leading-6 text-zinc-300">
+          <code>{escapeHtml(buf.join("\n"))}</code>
+        </pre>,
+      );
+      continue;
+    }
+
+    const trimmed = line.trim();
+
+    // 空行
+    if (trimmed === "") {
+      i++;
+      continue;
+    }
+
+    // 分隔线
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      out.push(<hr key={idx++} className="border-zinc-800" />);
+      i++;
+      continue;
+    }
+
+    // 标题
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) {
+      const level = h[1].length;
+      const text = h[2];
+      const cls: Record<number, string> = {
+        1: "text-xl font-bold",
+        2: "text-lg font-bold",
+        3: "text-base font-semibold",
+        4: "text-sm font-semibold",
+        5: "text-sm font-medium",
+        6: "text-xs font-medium text-zinc-400",
+      };
+      out.push(
+        React.createElement(`h${level}`, { key: idx++, className: cls[level] }, renderInline(text)),
+      );
+      i++;
+      continue;
+    }
+
+    // 无序列表
+    if (/^[-*+]\s+/.test(line)) {
+      const items: React.ReactNode[] = [];
+      while (i < lines.length && /^[-*+]\s+/.test(lines[i])) {
+        items.push(<li key={idx++}>{renderInline(lines[i].replace(/^[-*+]\s+/, ""))}</li>);
+        i++;
+      }
+      out.push(<ul key={idx++} className="list-disc space-y-1 pl-5">{items}</ul>);
+      continue;
+    }
+
+    // 有序列表
+    if (/^\d+\.\s+/.test(line)) {
+      const items: React.ReactNode[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i])) {
+        items.push(<li key={idx++}>{renderInline(lines[i].replace(/^\d+\.\s+/, ""))}</li>);
+        i++;
+      }
+      out.push(<ol key={idx++} className="list-decimal space-y-1 pl-5">{items}</ol>);
+      continue;
+    }
+
+    // 引用
+    if (line.startsWith(">")) {
+      const buf: string[] = [];
+      while (i < lines.length && lines[i].startsWith(">")) {
+        buf.push(lines[i].replace(/^>\s?/, ""));
+        i++;
+      }
+      out.push(
+        <blockquote key={idx++} className="border-l-2 border-zinc-600 pl-3 text-zinc-400">
+          {buf.map((b, bi) => (
+            <p key={bi}>{renderInline(b)}</p>
+          ))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    // 普通段落（合并连续的非空、非特殊行）
+    const para: string[] = [line];
+    i++;
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !/^(#{1,6})\s+/.test(lines[i]) &&
+      !/^[-*+]\s+/.test(lines[i]) &&
+      !/^\d+\.\s+/.test(lines[i]) &&
+      !lines[i].startsWith(">") &&
+      !lines[i].trim().startsWith("```") &&
+      !/^(-{3,}|\*{3,}|_{3,})$/.test(lines[i].trim())
+    ) {
+      para.push(lines[i]);
+      i++;
+    }
+    out.push(<p key={idx++} className="leading-7">{renderInline(para.join(" "))}</p>);
+  }
+
+  return out;
+}
+
+// 飞书式无边框编辑器：直接打字，无文字框，内容自动增高、随页面上下滚动。
+// 顶部一行「编辑/预览」切换；编辑态是无边框的自动增高 textarea，预览态是无边框的 Markdown 渲染。
+export function MarkdownEditor({
+  value,
+  onChange,
+  placeholder,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+}) {
+  const [mode, setMode] = useState<"edit" | "preview">("edit");
+  const taRef = useRef<HTMLTextAreaElement | null>(null);
+
+  // 自动增高：内容撑开，不出现内部滚动条，整页随之滚动
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!ta || mode !== "edit") return;
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+  }, [value, mode]);
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-end gap-1">
+        <button
+          onClick={() => setMode("edit")}
+          className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+            mode === "edit" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          编辑
+        </button>
+        <button
+          onClick={() => setMode("preview")}
+          className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+            mode === "preview" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
+          }`}
+        >
+          预览
+        </button>
+      </div>
+      {mode === "edit" ? (
+        <textarea
+          ref={taRef}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          rows={1}
+          className="w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
+        />
+      ) : (
+        <div className="w-full">
+          {value.trim() ? (
+            <Markdown source={value} />
+          ) : (
+            <p className="text-sm text-zinc-600">（还没有内容）</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
