@@ -61,7 +61,7 @@ export default function EntryDayView({ date }: { date: string }) {
       ) : active === "reflect" ? (
         <ReflectEditor date={date} initial={contentFor("reflect")} />
       ) : (
-        <FreeEditor date={date} type={active} initial={contentFor(active)} />
+        <FreeEditor key={active} date={date} type={active} initial={contentFor(active)} />
       )}
     </main>
   );
