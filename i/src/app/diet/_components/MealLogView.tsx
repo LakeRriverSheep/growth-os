@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date";
 import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals";
+import ImageViewer from "@/app/_components/ImageViewer";
 
 const MAX_IMAGES = 9;
 const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 单图上限 3MB（上传时自动压缩，超过就压到 3MB 内）
@@ -18,6 +19,7 @@ export default function MealLogView({
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<{ date: string; meal: MealKey } | null>(null);
   const [dragTarget, setDragTarget] = useState<{ date: string; meal: MealKey } | null>(null);
+  const [viewer, setViewer] = useState<{ images: string[]; index: number } | null>(null);
 
   const days = weekDates(monday);
 
@@ -120,6 +122,7 @@ export default function MealLogView({
                 logFor(date, "dinner"),
               ]}
               onEdit={(meal) => setEditing({ date, meal })}
+              onView={(images, index) => setViewer({ images, index })}
               onDropFiles={(meal, files) => handleDrop(date, meal, files)}
               dragTarget={dragTarget}
               setDragTarget={setDragTarget}
@@ -134,6 +137,7 @@ export default function MealLogView({
           meal={editing.meal}
           initial={logFor(editing.date, editing.meal)}
           initialFiles={pendingFiles.current}
+          onView={(images, index) => setViewer({ images, index })}
           onClose={() => {
             setEditing(null);
             pendingFiles.current = [];
@@ -145,6 +149,14 @@ export default function MealLogView({
           }}
         />
       )}
+
+      {viewer && (
+        <ImageViewer
+          images={viewer.images}
+          index={viewer.index}
+          onClose={() => setViewer(null)}
+        />
+      )}
     </main>
   );
 }
@@ -154,6 +166,7 @@ function DayColumn({
   today,
   logs,
   onEdit,
+  onView,
   onDropFiles,
   dragTarget,
   setDragTarget,
@@ -162,6 +175,7 @@ function DayColumn({
   today: string;
   logs: (MealLog | undefined)[];
   onEdit: (meal: MealKey) => void;
+  onView: (images: string[], index: number) => void;
   onDropFiles: (meal: MealKey, files: FileList | null) => void;
   dragTarget: { date: string; meal: MealKey } | null;
   setDragTarget: (t: { date: string; meal: MealKey } | null) => void;
@@ -210,8 +224,12 @@ function DayColumn({
                       key={idx}
                       src={img}
                       alt=""
-                      className="w-full rounded-lg object-cover"
+                      className="w-full cursor-zoom-in rounded-lg object-cover"
                       loading="lazy"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onView(log.images, idx);
+                      }}
                     />
                   ))}
                 </div>
@@ -300,6 +318,7 @@ function MealEditor({
   meal,
   initial,
   initialFiles,
+  onView,
   onClose,
   onSaved,
 }: {
@@ -307,6 +326,7 @@ function MealEditor({
   meal: MealKey;
   initial?: MealLog;
   initialFiles: File[];
+  onView: (images: string[], index: number) => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -425,8 +445,8 @@ function MealEditor({
                 <img
                   src={img}
                   alt=""
-                  className="aspect-square w-full rounded-lg object-cover"
-                  onClick={() => window.open(img, "_blank")}
+                  className="aspect-square w-full cursor-zoom-in rounded-lg object-cover"
+                  onClick={() => onView(images, idx)}
                 />
                 <button
                   onClick={() => removeImage(idx)}
