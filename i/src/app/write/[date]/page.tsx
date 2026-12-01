@@ -1,4 +1,4 @@
-import { fullDateCn, weekdayCn, monthDayCn } from "@/lib/date";
+import { weekdayCn, monthDayCn } from "@/lib/date";
 import PageHeader from "@/app/_components/PageHeader";
 import EntryDayView from "./_components/EntryDayView";
 
@@ -11,7 +11,7 @@ export default async function EntryDayPage({
 }) {
   const { date } = await params;
   return (
-    <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
       <PageHeader title={`${monthDayCn(date)} ${weekdayCn(date)}`} sub="规划反思" backHref="/write" />
       <EntryDayView date={date} />
     </div>

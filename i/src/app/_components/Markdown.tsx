@@ -187,33 +187,41 @@ function render(source: string): React.ReactNode[] {
   return out;
 }
 
-// 飞书式无边框编辑器：直接打字，无文字框，内容自动增高、随页面上下滚动。
-// 顶部一行「编辑/预览」切换；编辑态是无边框的自动增高 textarea，预览态是无边框的 Markdown 渲染。
+// 飞书式无边框编辑器：直接打字，无文字框。
+// 顶部一行「编辑/预览」切换；编辑态是无边框 textarea，预览态是无边框的 Markdown 渲染。
+// fill=true 时撑满父容器剩余高度（内容多了内部滚动）；否则自动增高、随页面滚动。
 export function MarkdownEditor({
   value,
   onChange,
   placeholder,
   autoFocus,
+  fill,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  fill?: boolean;
 }) {
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const taRef = useRef<HTMLTextAreaElement | null>(null);
 
-  // 自动增高：内容撑开，不出现内部滚动条，整页随之滚动
+  // 非 fill：自动增高，内容撑开，不出现内部滚动条，整页随之滚动
   useEffect(() => {
+    if (fill) return;
     const ta = taRef.current;
     if (!ta || mode !== "edit") return;
     ta.style.height = "auto";
     ta.style.height = `${ta.scrollHeight}px`;
-  }, [value, mode]);
+  }, [value, mode, fill]);
+
+  const textareaCls = fill
+    ? "h-full w-full resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
+    : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none";
 
   return (
-    <div>
-      <div className="mb-1 flex items-center justify-end gap-1">
+    <div className={fill ? "flex min-h-0 flex-1 flex-col" : ""}>
+      <div className="mb-1 flex shrink-0 items-center justify-end gap-1">
         <button
           onClick={() => setMode("edit")}
           className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
@@ -238,11 +246,11 @@ export function MarkdownEditor({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          rows={1}
-          className="min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
+          rows={fill ? undefined : 1}
+          className={textareaCls}
         />
       ) : (
-        <div className="min-h-[40dvh] w-full">
+        <div className={fill ? "min-h-0 flex-1 overflow-y-auto" : "min-h-[40dvh] w-full"}>
           {value.trim() ? (
             <Markdown source={value} />
           ) : (

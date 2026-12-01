@@ -29,8 +29,12 @@ const sections = [
 ];
 
 // 统一卡片：固定高度 + 顶部标题行（emoji + 标题 + 箭头）+ 底部说明行
+// 说明文字强制单行省略，标题单行，确保任何内容下都严格等高
 const cardCls =
-  "flex h-28 flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600";
+  "flex h-28 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600";
+
+const titleCls = "truncate text-base font-semibold";
+const descCls = "mt-0.5 truncate text-[11px] leading-5 text-zinc-500";
 
 export default function Home() {
   return (
@@ -54,8 +58,8 @@ export default function Home() {
               <span className="text-xs text-zinc-600">→</span>
             </div>
             <div>
-              <h2 className="text-base font-semibold">今日 · 周计划</h2>
-              <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">一周全见，点空格排日程。</p>
+              <h2 className={titleCls}>今日 · 周计划</h2>
+              <p className={descCls}>一周全见，点空格排日程。</p>
             </div>
           </Link>
 
@@ -66,8 +70,8 @@ export default function Home() {
                 <span className="text-xs text-zinc-600">→</span>
               </div>
               <div>
-                <h2 className="text-base font-semibold">{s.title}</h2>
-                <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">{s.desc}</p>
+                <h2 className={titleCls}>{s.title}</h2>
+                <p className={descCls}>{s.desc}</p>
               </div>
             </Link>
           ))}
@@ -82,10 +86,8 @@ export default function Home() {
               <span className="text-xs text-zinc-600">→</span>
             </div>
             <div>
-              <h2 className="text-base font-semibold">我</h2>
-              <p className="mt-0.5 text-[11px] leading-5 text-zinc-500">
-                我想成为的人 · 该做的 · 不该做的
-              </p>
+              <h2 className={titleCls}>我</h2>
+              <p className={descCls}>我想成为的人 · 该做的 · 不该做的</p>
             </div>
           </Link>
         </div>

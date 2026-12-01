@@ -34,9 +34,9 @@ export default function EntryDayView({ date }: { date: string }) {
     entries.find((e) => e.type === type)?.content ?? "";
 
   return (
-    <main className="w-full px-4 pb-16 pt-4 sm:px-6">
+    <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       {/* tab 切换 */}
-      <div className="mb-4 flex gap-2">
+      <div className="mb-4 flex shrink-0 gap-2">
         {ENTRY_TYPES.map((type) => {
           const hasContent = contentFor(type).trim().length > 0;
           return (
@@ -174,15 +174,15 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
     "rounded-lg border border-dashed border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-200";
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-zinc-500">
+    <div className="flex min-h-0 flex-1 flex-col space-y-4">
+      <p className="shrink-0 text-xs text-zinc-500">
         反思 · 回答下面的问题（可增删），下面还有自由填写区，停顿即自动保存
         {saving === "saving" && <span className="ml-2 text-amber-400">保存中…</span>}
         {saving === "saved" && <span className="ml-2 text-green-400">已保存</span>}
       </p>
 
       {questions.map((q, i) => (
-        <div key={q.key} className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4">
+        <div key={q.key} className="shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4">
           <div className="flex items-center gap-2">
             <input
               value={q.label}
@@ -208,16 +208,19 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
         </div>
       ))}
 
-      <button onClick={addQuestion} className={addBtn}>+ 加一个问题</button>
+      <button onClick={addQuestion} className={addBtn + " shrink-0"}>+ 加一个问题</button>
 
-      {/* 自由填写区：无边框飞书式，直接打字，随页面滚动 */}
-      <div className="pt-2">
-        <p className="text-sm font-semibold text-zinc-200">自由填写</p>
-        <p className="mb-1 text-[11px] text-zinc-500">不按问题走，想写什么写什么（支持 Markdown）</p>
+      {/* 自由填写区：无边框飞书式，直接打字，撑满剩余屏幕 */}
+      <div className="flex min-h-0 flex-1 flex-col pt-2">
+        <div className="shrink-0">
+          <p className="text-sm font-semibold text-zinc-200">自由填写</p>
+          <p className="mb-1 text-[11px] text-zinc-500">不按问题走，想写什么写什么（支持 Markdown）</p>
+        </div>
         <MarkdownEditor
           value={answers[FREE_KEY] ?? ""}
           onChange={(v) => setAnswer(FREE_KEY, v)}
           placeholder="自由记录今天的反思…"
+          fill
         />
       </div>
     </div>
@@ -293,8 +296,8 @@ function FreeEditor({
   };
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="mb-2 flex shrink-0 items-center justify-between">
         <p className="text-xs text-zinc-500">
           {ENTRY_LABELS[type]} · 自由写（支持 Markdown），停顿即自动保存
         </p>
@@ -312,6 +315,7 @@ function FreeEditor({
             : "有任何想法，随手写下来…（支持 Markdown）"
         }
         autoFocus
+        fill
       />
     </div>
   );
