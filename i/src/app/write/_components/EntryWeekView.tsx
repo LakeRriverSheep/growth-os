@@ -28,28 +28,25 @@ export default function EntryWeekView({
 
   const days = weekDates(monday);
 
-  const fetchWeek = useCallback(async (m: string) => {
-    setLoading(true);
-    const from = m;
-    const to = addDays(m, 6);
-    try {
-      const r = await fetch(`/api/entries?from=${from}&to=${to}`);
-      if (r.ok) {
-        const data = await r.json();
-        setEntries(data.entries ?? []);
-      } else {
-        setEntries([]);
-      }
-    } catch {
-      setEntries([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchWeek(monday);
-  }, [monday, fetchWeek]);
+    let alive = true;
+    const from = monday;
+    const to = addDays(monday, 6);
+    fetch(`/api/entries?from=${from}&to=${to}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive) setEntries(d?.entries ?? []);
+      })
+      .catch(() => {
+        if (alive) setEntries([]);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [monday]);
 
   const shift = useCallback((n: number) => {
     setMonday((m) => addDays(m, n * 7));
@@ -64,7 +61,7 @@ export default function EntryWeekView({
   const isThisWeek = monday === mondayOf(today);
 
   return (
-    <main className="flex min-h-[calc(100dvh-57px)] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
+    <main className="flex h-[calc(100dvh-57px)] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
       {/* 周切换 */}
       <div className="mb-4 flex items-center justify-between">
         <button
@@ -100,7 +97,7 @@ export default function EntryWeekView({
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : (
         /* 横向 7 天：grid 等宽占满，每张卡片撑满剩余高度 */
-        <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 sm:gap-3">
+        <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 overflow-hidden sm:gap-3">
           {days.map((date) => {
             const isToday = date === today;
             return (
@@ -130,7 +127,7 @@ export default function EntryWeekView({
                           {ENTRY_EMOJI[type]} {ENTRY_LABELS[type]}
                         </p>
                         {text ? (
-                          <p className="mt-1 min-h-0 flex-1 overflow-hidden text-[12px] leading-5 text-zinc-300">
+                          <p className="mt-1 min-h-0 flex-1 overflow-y-auto break-words text-[12px] leading-5 text-zinc-300">
                             {text}
                           </p>
                         ) : (
