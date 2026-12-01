@@ -1,7 +1,13 @@
 import Link from "next/link";
 
-// 首页 = I 的入口：所有板块统一成完全相同的卡片尺寸与结构，不长短不一。
+// 首页 = I 的入口：所有板块统一成完全相同的卡片尺寸与结构，6 张卡片一样大，不长短不一。
 const sections = [
+  {
+    href: "/planner",
+    emoji: "🗓",
+    title: "今日 · 周计划",
+    desc: "一周全见，点空格排日程",
+  },
   {
     href: "/goal/fitness",
     emoji: "💪",
@@ -26,6 +32,12 @@ const sections = [
     title: "思想卡片",
     desc: "反思 · 浓缩 · 内化",
   },
+  {
+    href: "/me",
+    emoji: "🧭",
+    title: "我",
+    desc: "想成为的人 · 该做的 · 不该做的",
+  },
 ];
 
 // 统一卡片：固定高度 + 顶部标题行（emoji + 标题 + 箭头）+ 底部说明行
@@ -48,21 +60,6 @@ export default function Home() {
       <main className="flex-1 px-5 pb-10 pt-4">
         {/* 统一网格：所有板块卡片等大，2 列（移动）/ 3 列（桌面） */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {/* 周计划 */}
-          <Link
-            href="/planner"
-            className={`${cardCls} col-span-2 sm:col-span-3`}
-          >
-            <div className="flex items-start justify-between">
-              <span className="text-2xl">🗓</span>
-              <span className="text-xs text-zinc-600">→</span>
-            </div>
-            <div>
-              <h2 className={titleCls}>今日 · 周计划</h2>
-              <p className={descCls}>一周全见，点空格排日程。</p>
-            </div>
-          </Link>
-
           {sections.map((s) => (
             <Link key={s.title} href={s.href} className={cardCls}>
               <div className="flex items-start justify-between">
@@ -75,21 +72,6 @@ export default function Home() {
               </div>
             </Link>
           ))}
-
-          {/* 我 */}
-          <Link
-            href="/me"
-            className={`${cardCls} col-span-2 sm:col-span-3`}
-          >
-            <div className="flex items-start justify-between">
-              <span className="text-2xl">🧭</span>
-              <span className="text-xs text-zinc-600">→</span>
-            </div>
-            <div>
-              <h2 className={titleCls}>我</h2>
-              <p className={descCls}>我想成为的人 · 该做的 · 不该做的</p>
-            </div>
-          </Link>
         </div>
       </main>
     </div>
