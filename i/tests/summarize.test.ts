@@ -34,6 +34,22 @@ test("无列表无标题：用每段首句补足", () => {
   assert.ok(out.includes("晚上早点睡"));
 });
 
+test("一段多句只取第一句，不会把整段塞进一条", () => {
+  const out = localSummarize("今天状态不错。下午学了英语。晚上早睡。");
+  assert.ok(out.includes("今天状态不错。"));
+  assert.ok(!out.includes("下午学了英语"));
+});
+
+test("超长无标点：在边界截断并补省略号，不硬切到词中间", () => {
+  const long = "我想成为高能力高认知高精力的人 ".repeat(10).trim();
+  const out = localSummarize(long);
+  assert.ok(out.includes("…"), "超长内容应有省略号");
+  // 每条不超过 65 字（60 + 省略号 + 容差）
+  for (const line of out.split("\n")) {
+    assert.ok(line.length <= 65, `单条过长：${line}`);
+  }
+});
+
 test("cleanSummary 剥掉 markdown 代码块包裹", () => {
   assert.equal(cleanSummary("```markdown\n- a\n- b\n```"), "- a\n- b");
   assert.equal(cleanSummary("```\n- a\n```"), "- a");

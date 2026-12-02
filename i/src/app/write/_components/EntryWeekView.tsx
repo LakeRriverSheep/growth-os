@@ -17,6 +17,21 @@ function previewOf(content: string): string {
   return text;
 }
 
+/** 周视图空间小：把「- 」换成「• 」，去掉加粗/代码标记，保留换行 */
+function formatSummary(summary: string): string {
+  return summary
+    .split("\n")
+    .map((l) =>
+      l
+        .replace(/^\s*[-*+]\s+/, "• ")
+        .replace(/\*\*|__/g, "")
+        .replace(/`/g, "")
+        .trimEnd(),
+    )
+    .filter((l) => l.length > 0)
+    .join("\n");
+}
+
 export default function EntryWeekView({
   today,
   initialMonday,
@@ -101,7 +116,14 @@ export default function EntryWeekView({
                 <div className="flex min-h-0 flex-1 flex-col gap-2">
                   {ENTRY_TYPES.map((type) => {
                     const entry = entryFor(date, type);
-                    const text = entry ? previewOf(entry.content) : "";
+                    const summary = entry?.summary?.trim() ?? "";
+                    const usingSummary = summary.length > 0;
+                    // 有 AI 总结就优先展示总结，否则退回原文预览
+                    const text = usingSummary
+                      ? formatSummary(summary)
+                      : entry
+                        ? previewOf(entry.content)
+                        : "";
                     return (
                       <div
                         key={type}
@@ -109,9 +131,14 @@ export default function EntryWeekView({
                       >
                         <p className="shrink-0 text-[11px] text-zinc-500">
                           {ENTRY_EMOJI[type]} {ENTRY_LABELS[type]}
+                          {usingSummary && (
+                            <span className="ml-1 rounded bg-amber-500/15 px-1 text-[9px] font-medium text-amber-400">
+                              AI
+                            </span>
+                          )}
                         </p>
                         {text ? (
-                          <p className="mt-1 min-h-0 flex-1 overflow-y-auto break-words text-[12px] leading-5 text-zinc-300">
+                          <p className="mt-1 min-h-0 flex-1 overflow-y-auto whitespace-pre-line break-words text-[12px] leading-5 text-zinc-300">
                             {text}
                           </p>
                         ) : (

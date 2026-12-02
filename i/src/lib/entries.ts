@@ -21,6 +21,8 @@ export type DailyEntry = {
   date: string; // YYYY-MM-DD
   type: EntryType;
   content: string;
+  /** AI 总结（Markdown 要点列表）；没总结过为空字符串 */
+  summary?: string;
   updated_at: string;
 };
 

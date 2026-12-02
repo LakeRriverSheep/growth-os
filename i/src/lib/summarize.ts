@@ -19,10 +19,31 @@ export function summarizeUserPrompt(text: string, kind: string): string {
   return `以下是用户写的「${label}」原文：\n\n${text}`;
 }
 
+/** 在句子/分句/空格边界处截断，避免切在词中间；超长时补「…」 */
+function clip(s: string, max = 60): string {
+  const text = s.replace(/\s+/g, " ").trim();
+  if (text.length <= max) return text;
+  let cut = -1;
+  for (const ch of ["。", "！", "？", "；", "，", "、", " ", "|"]) {
+    const i = text.lastIndexOf(ch, max);
+    if (i > cut) cut = i;
+  }
+  // 截点太靠前就不用（否则半句话只剩几个字）
+  const end = cut > max * 0.4 ? cut + 1 : max;
+  return text.slice(0, end).trim() + "…";
+}
+
+/** 取第一句（到 。！？； 为止）；没有句末标点就整段交给 clip 处理 */
+function firstSentence(p: string): string {
+  const line = p.split(/\n/)[0];
+  const m = /^(.+?[。！？；])/.exec(line);
+  return m ? m[1] : line;
+}
+
 /** 本地降级（无 AI 时）：优先收集已有的列表项/标题，不够就用每段首句补足 */
 export function localSummarize(text: string): string {
-  const lines = text
-    .replace(/\r\n/g, "\n")
+  const normalized = text.replace(/\r\n/g, "\n");
+  const lines = normalized
     .split("\n")
     .map((l) => l.trim())
     .filter(Boolean);
@@ -31,7 +52,7 @@ export function localSummarize(text: string): string {
 
   const points: string[] = [];
   const push = (p: string) => {
-    const clean = p.replace(/[*_`>#[\]]/g, "").trim().slice(0, 40);
+    const clean = clip(p.replace(/[*_`>#[\]]/g, "").trim(), 60);
     if (clean && !points.includes(clean)) points.push(clean);
   };
 
@@ -44,13 +65,13 @@ export function localSummarize(text: string): string {
 
   // 列表项不够 3 条时，用每段首句补足
   if (points.length < 3) {
-    const paras = text
+    const paras = normalized
       .split(/\n\s*\n/)
       .map((p) => p.trim())
       .filter(Boolean);
     for (const p of paras) {
       if (points.length >= 6) break;
-      push(p.split(/\n/)[0]);
+      push(firstSentence(p));
     }
   }
 

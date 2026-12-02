@@ -3,11 +3,15 @@
 // 没有配置 key 时返回 null —— 调用方自己做本地降级（与项目「不填 key 也能跑」的约定一致）。
 //
 // 环境变量：
-//   AI_PROVIDER = qwen | kimi | doubao | deepseek   （默认 deepseek）
+//   AI_PROVIDER = qwen | kimi | doubao | deepseek | zhipu   （默认 deepseek）
 //   AI_API_KEY  = 对应平台的 key（也可沿用已有的 DEEPSEEK_API_KEY）
 //   AI_MODEL    = 覆盖默认模型名（可选）
+//
+// AI 总结可以单独挂一家（比如免费的智谱 GLM-4-Flash），不影响看图/计划：
+//   SUMMARIZE_PROVIDER / SUMMARIZE_API_KEY / SUMMARIZE_MODEL
+//   都不配就跟随上面的 AI_* 配置。
 
-export type AiProvider = "qwen" | "kimi" | "doubao" | "deepseek";
+export type AiProvider = "qwen" | "kimi" | "doubao" | "deepseek" | "zhipu";
 
 type ProviderConfig = {
   base: string;
@@ -44,6 +48,13 @@ const PROVIDERS: Record<AiProvider, ProviderConfig> = {
     vision: false,
     label: "DeepSeek",
   },
+  // 智谱 BigModel：GLM-4-Flash 纯文本、免费、128K，适合做总结
+  zhipu: {
+    base: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4-flash",
+    vision: false,
+    label: "智谱",
+  },
 };
 
 export type AiRuntime = {
@@ -55,21 +66,43 @@ export type AiRuntime = {
   label: string;
 };
 
-/** 读取当前配置；没配 key 返回 null */
-export function aiRuntime(): AiRuntime | null {
-  const key = (process.env.AI_API_KEY || process.env.DEEPSEEK_API_KEY || "").trim();
+/** 从指定前缀的环境变量构造运行时；没配 key 返回 null */
+function buildRuntime(prefix: "AI" | "SUMMARIZE"): AiRuntime | null {
+  const key = (
+    process.env[`${prefix}_API_KEY`] ||
+    (prefix === "AI" ? process.env.DEEPSEEK_API_KEY : "") ||
+    ""
+  ).trim();
   if (!key) return null;
-  const raw = (process.env.AI_PROVIDER || "deepseek").toLowerCase();
+
+  const raw = (
+    process.env[`${prefix}_PROVIDER`] ||
+    (prefix === "SUMMARIZE" ? process.env.AI_PROVIDER : "") ||
+    "deepseek"
+  ).toLowerCase();
   const provider: AiProvider = raw in PROVIDERS ? (raw as AiProvider) : "deepseek";
   const conf = PROVIDERS[provider];
   return {
     provider,
-    model: (process.env.AI_MODEL || conf.model).trim(),
+    model: (process.env[`${prefix}_MODEL`] || conf.model).trim(),
     base: conf.base,
     vision: conf.vision,
     key,
     label: conf.label,
   };
+}
+
+/** 读取全局 AI 配置（计划生成 / 看图等）；没配 key 返回 null */
+export function aiRuntime(): AiRuntime | null {
+  return buildRuntime("AI");
+}
+
+/**
+ * AI 总结专用配置：配了 SUMMARIZE_API_KEY 就用它（可挂免费的 GLM-4-Flash），
+ * 否则回落到全局 AI 配置。这样换免费总结模型不会影响看图。
+ */
+export function summarizeRuntime(): AiRuntime | null {
+  return buildRuntime("SUMMARIZE") ?? aiRuntime();
 }
 
 /** 供前端显示「AI 是否可用 / 能不能看图」 */
@@ -95,8 +128,9 @@ async function chatRaw(
   system: string,
   userContent: string | ContentPart[],
   opts: { maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
+  rtOverride?: AiRuntime | null,
 ): Promise<ChatResult> {
-  const rt = aiRuntime();
+  const rt = rtOverride === undefined ? aiRuntime() : rtOverride;
   if (!rt) return { ok: false, error: "未配置 AI key" };
 
   const ctrl = new AbortController();
@@ -200,11 +234,12 @@ export async function aiJson<T>(
   return { data: parsed };
 }
 
-/** 纯文本生成：返回模型原文输出（不强制 JSON），失败返回 { ok:false, error } */
+/** 纯文本生成：返回模型原文输出（不强制 JSON），失败返回 { ok:false, error }。
+ *  使用「总结专用」配置（SUMMARIZE_*），没配就跟随全局 AI_*。 */
 export async function aiText(
   system: string,
   user: string,
   opts: { maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
 ): Promise<ChatResult> {
-  return chatRaw(system, user, opts);
+  return chatRaw(system, user, opts, summarizeRuntime());
 }

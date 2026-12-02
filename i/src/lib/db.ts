@@ -168,6 +168,15 @@ const SCHEMA_MYSQL = `
     UNIQUE KEY uq_entry_date_type (date, type),
     INDEX idx_entry_date (date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+  -- AI 总结：按「日期 + 类型」存，与 daily_entries 分开，不污染正文
+  CREATE TABLE IF NOT EXISTS entry_summaries (
+    date VARCHAR(32) NOT NULL,
+    type VARCHAR(16) NOT NULL,
+    summary MEDIUMTEXT,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (date, type)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 
 // ---------------- SQLite 建表语句（原样保留，本地/Turso 用） ----------------
@@ -332,6 +341,15 @@ const SCHEMA_SQLITE = `
     UNIQUE(date, type)
   );
   CREATE INDEX IF NOT EXISTS idx_entry_date ON daily_entries(date);
+
+  -- AI 总结：按「日期 + 类型」存，与 daily_entries 分开，不污染正文
+  CREATE TABLE IF NOT EXISTS entry_summaries (
+    date TEXT NOT NULL,
+    type TEXT NOT NULL,
+    summary TEXT DEFAULT '',
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (date, type)
+  );
 `;
 
 type SqlValue = string | number | null;

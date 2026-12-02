@@ -198,6 +198,9 @@ export function MarkdownEditor({
   autoFocus,
   fill,
   summarizeKind,
+  summarizeDate,
+  initialSummary,
+  onSummarySaved,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -206,9 +209,15 @@ export function MarkdownEditor({
   autoFocus?: boolean;
   fill?: boolean;
   summarizeKind?: string;
+  /** 传了日期就把总结按「日期 + summarizeKind」落库，重开/周视图都能看到 */
+  summarizeDate?: string;
+  /** 打开时带回已保存的总结 */
+  initialSummary?: string;
+  /** 总结保存成功后通知父组件，切 tab 回来时 initialSummary 不会还是旧的 */
+  onSummarySaved?: (summary: string) => void;
 }) {
   const [mode, setMode] = useState<"edit" | "preview">("edit");
-  const [summary, setSummary] = useState<string | null>(null);
+  const [summary, setSummary] = useState<string | null>(initialSummary?.trim() || null);
   const [summarizing, setSummarizing] = useState(false);
   const [summarizeError, setSummarizeError] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
@@ -242,7 +251,12 @@ export function MarkdownEditor({
       const res = await fetch("/api/summarize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: value, kind: summarizeKind }),
+        body: JSON.stringify({
+          text: value,
+          kind: summarizeKind,
+          date: summarizeDate,
+          type: summarizeKind,
+        }),
       });
       const data = (await res.json().catch(() => null)) as {
         summary?: string;
@@ -252,6 +266,7 @@ export function MarkdownEditor({
         throw new Error(data?.error || "总结失败");
       }
       setSummary(data.summary);
+      onSummarySaved?.(data.summary);
     } catch (e) {
       setSummary(null);
       setSummarizeError(e instanceof Error ? e.message : "总结失败");
