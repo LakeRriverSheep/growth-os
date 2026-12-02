@@ -510,7 +510,7 @@ export default function TrainingLog() {
   return (
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
       <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-3 px-4 lg:px-6">
+        <div className="mx-auto flex min-h-14 max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:flex-nowrap lg:py-0">
           <Link
             href="/"
             aria-label="返回"
@@ -521,56 +521,24 @@ export default function TrainingLog() {
               <path d="M12 19l-7-7 7-7" />
             </svg>
           </Link>
-          <span className="text-base font-semibold">训练记录</span>
+          <span className="shrink-0 text-base font-semibold">训练记录</span>
 
-          <div className="ml-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setMonday(addDays(monday, -7))}
-              className="rounded-lg px-2 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-              aria-label="上一周"
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonday(mondayOf(today))}
-              className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
-                isThisWeek ? "text-zinc-300" : "text-emerald-400 hover:bg-zinc-800"
-              }`}
-            >
-              本周
-            </button>
-            <button
-              type="button"
-              onClick={() => setMonday(addDays(monday, 7))}
-              className="rounded-lg px-2 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-              aria-label="下一周"
-            >
-              ›
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-4 lg:px-6 lg:py-5">
-        {/* 顶部横向工具栏：周汇总 + 休息设置 + 添加动作 */}
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-zinc-800 px-4 py-3">
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold tabular-nums">
+          {/* 周汇总：原来独占一行，现在直接进页头 */}
+          <div className="hidden min-w-0 items-baseline gap-2 text-xs md:flex">
+            <span className="shrink-0 font-semibold tabular-nums">
               {monthDayCn(days[0])} – {monthDayCn(days[6])}
             </span>
-            {isThisWeek && <span className="text-[11px] text-emerald-400">本周</span>}
+            {isThisWeek && <span className="shrink-0 text-emerald-400">本周</span>}
+            <span className="truncate tabular-nums text-zinc-500">
+              练了 {activeDays.length} 天 · {weekSets} 组
+              {weekLoad > 0 ? ` · 总量 ${Math.round(weekLoad)} kg` : ""}
+            </span>
           </div>
-          <span className="text-[12px] tabular-nums text-zinc-500">
-            练了 {activeDays.length} 天 · {weekSets} 组
-            {weekLoad > 0 ? ` · 总量 ${Math.round(weekLoad)} kg` : ""}
-          </span>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
             {/* 休息设置 */}
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-zinc-500">做完自动休息</span>
+            <div className="flex items-center gap-1.5">
+              <span className="hidden text-[11px] text-zinc-500 xl:inline">做完自动休息</span>
               <button
                 type="button"
                 onClick={toggleAutoRest}
@@ -587,13 +555,13 @@ export default function TrainingLog() {
                 />
               </button>
             </div>
-            <div className="flex gap-1">
+            <div className="hidden gap-1 sm:flex">
               {REST_PRESETS.map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => chooseRest(s)}
-                  className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
+                  className={`rounded-md px-1.5 py-1 text-[11px] tabular-nums transition-colors ${
                     restSec === s
                       ? "bg-zinc-800 text-emerald-400"
                       : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
@@ -604,15 +572,45 @@ export default function TrainingLog() {
               ))}
             </div>
 
-            {/* 添加动作：加到某一天 */}
             <AddExerciseMenu
               days={days}
               today={today}
               freq={moveFreq}
               onPick={(date, name) => addExercise(date, name)}
             />
+
+            <div className="ml-0.5 flex items-center gap-0.5 border-l border-zinc-800 pl-1.5">
+              <button
+                type="button"
+                onClick={() => setMonday(addDays(monday, -7))}
+                className="rounded-lg px-1.5 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                aria-label="上一周"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonday(mondayOf(today))}
+                className={`rounded-lg px-2 py-1 text-xs transition-colors ${
+                  isThisWeek ? "text-zinc-300" : "text-emerald-400 hover:bg-zinc-800"
+                }`}
+              >
+                本周
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonday(addDays(monday, 7))}
+                className="rounded-lg px-1.5 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                aria-label="下一周"
+              >
+                ›
+              </button>
+            </div>
           </div>
         </div>
+      </header>
+
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-3 lg:px-6 lg:py-4">
 
         {/* 训练内容：横向 7 天，只显示有记录的天 */}
         <div className="min-h-[50dvh]">
@@ -857,7 +855,7 @@ function AddExerciseMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
+        <div className="absolute left-1/2 top-full z-50 mt-1 max-h-[70vh] w-72 -translate-x-1/2 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
           {/* 第一级：日期（仅非 compact 多天时显示） */}
           {!compact && days.length > 1 && (
             <div className="mb-2 flex flex-wrap gap-1">

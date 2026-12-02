@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date";
+import PageHeader from "@/app/_components/PageHeader";
+import WeekNav from "@/app/_components/WeekNav";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, type DailyEntry } from "@/lib/entries";
 
 /** 反思内容是 `【标签】\n内容` 格式，展示时剥掉标签行，只留回答 */
@@ -61,43 +63,25 @@ export default function EntryWeekView({
   const isThisWeek = monday === mondayOf(today);
 
   return (
-    <main className="flex h-[calc(100dvh-57px)] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
-      {/* 周切换 */}
-      <div className="mb-4 flex items-center justify-between">
-        <button
-          onClick={() => shift(-1)}
-          className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
-        >
-          ← 上周
-        </button>
-        <div className="text-center">
-          <p className="text-sm font-semibold">
-            {monthDayCn(monday)} - {monthDayCn(addDays(monday, 6))}
-          </p>
-          {isThisWeek ? (
-            <span className="text-[11px] text-amber-400">本周</span>
-          ) : (
-            <button
-              onClick={() => setMonday(mondayOf(today))}
-              className="text-[11px] text-zinc-500 hover:text-zinc-300"
-            >
-              回本周
-            </button>
-          )}
-        </div>
-        <button
-          onClick={() => shift(1)}
-          className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
-        >
-          下周 →
-        </button>
-      </div>
-
-      {loading ? (
-        <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
-      ) : (
-        /* 横向 7 天：grid 等宽占满，每张卡片撑满剩余高度 */
-        <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 overflow-hidden sm:gap-3">
+    <div className="flex h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
+      <PageHeader
+        title="规划反思"
+        sub="每天写一点 · 每周回顾"
+        right={
+          <WeekNav
+            monday={monday}
+            isThisWeek={isThisWeek}
+            onShift={shift}
+            onToday={() => setMonday(mondayOf(today))}
+          />
+        }
+      />
+      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-6 pt-3 sm:px-6">
+        {loading ? (
+          <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
+        ) : (
+          /* 横向 7 天：grid 等宽占满，每张卡片撑满剩余高度 */
+          <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 overflow-hidden sm:gap-3">
           {days.map((date) => {
             const isToday = date === today;
             return (
@@ -142,6 +126,7 @@ export default function EntryWeekView({
           })}
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }

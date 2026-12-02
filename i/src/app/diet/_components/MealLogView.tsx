@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date";
 import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals";
 import ImageViewer from "@/app/_components/ImageViewer";
+import PageHeader from "@/app/_components/PageHeader";
+import WeekNav from "@/app/_components/WeekNav";
 
 const MAX_IMAGES = 9;
 const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 单图上限 3MB（上传时自动压缩，超过就压到 3MB 内）
@@ -74,90 +76,73 @@ export default function MealLogView({
   const pendingFiles = useRef<File[]>([]);
 
   return (
-    <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
-      {/* 周切换 */}
-      <div className="mb-4 flex shrink-0 items-center justify-between">
-        <button
-          onClick={() => shift(-1)}
-          className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
-        >
-          ← 上周
-        </button>
-        <div className="text-center">
-          <p className="text-sm font-semibold">
-            {monthDayCn(monday)} - {monthDayCn(addDays(monday, 6))}
-          </p>
-          {isThisWeek ? (
-            <span className="text-[11px] text-amber-400">本周</span>
-          ) : (
-            <button
-              onClick={() => setMonday(mondayOf(today))}
-              className="text-[11px] text-zinc-500 hover:text-zinc-300"
-            >
-              回本周
-            </button>
-          )}
-        </div>
-        <button
-          onClick={() => shift(1)}
-          className="rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
-        >
-          下周 →
-        </button>
-      </div>
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+      <PageHeader
+        title="饮食"
+        sub="三餐记录 · 每周回顾"
+        right={
+          <WeekNav
+            monday={monday}
+            isThisWeek={isThisWeek}
+            onShift={shift}
+            onToday={() => setMonday(mondayOf(today))}
+          />
+        }
+      />
+      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-3 sm:px-6">
+        {loading ? (
+          <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
+        ) : (
+          /* 横向 7 天：卡片固定大宽，超出左右滑动；每张卡片撑满高度 */
+          <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-4">
+            {days.map((date) => (
+              <DayColumn
+                key={date}
+                date={date}
+                today={today}
+                logs={[
+                  logFor(date, "breakfast"),
+                  logFor(date, "lunch"),
+                  logFor(date, "dinner"),
+                ]}
+                onEdit={(meal) => setEditing({ date, meal })}
+                onView={(images, index) => setViewer({ images, index })}
+                onDropFiles={(meal, files) => handleDrop(date, meal, files)}
+                dragTarget={dragTarget}
+                setDragTarget={setDragTarget}
+              />
+            ))}
+          </div>
+        )}
 
-      {loading ? (
-        <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
-      ) : (
-        /* 横向 7 天：卡片固定大宽，超出左右滑动；每张卡片撑满高度 */
-        <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-4">
-          {days.map((date) => (
-            <DayColumn
-              key={date}
-              date={date}
-              today={today}
-              logs={[
-                logFor(date, "breakfast"),
-                logFor(date, "lunch"),
-                logFor(date, "dinner"),
-              ]}
-              onEdit={(meal) => setEditing({ date, meal })}
-              onView={(images, index) => setViewer({ images, index })}
-              onDropFiles={(meal, files) => handleDrop(date, meal, files)}
-              dragTarget={dragTarget}
-              setDragTarget={setDragTarget}
-            />
-          ))}
-        </div>
-      )}
+        {editing && (
+          <MealEditor
+            date={editing.date}
+            meal={editing.meal}
+            initial={logFor(editing.date, editing.meal)}
+            initialFiles={pendingFiles.current}
+            onView={(images, index) => setViewer({ images, index })}
+            onClose={() => {
+              setEditing(null);
+              pendingFiles.current = [];
+            }}
+            onSaved={() => {
+              setEditing(null);
+              pendingFiles.current = [];
+              fetchWeek(monday);
+            }}
+          />
+        )}
 
-      {editing && (
-        <MealEditor
-          date={editing.date}
-          meal={editing.meal}
-          initial={logFor(editing.date, editing.meal)}
-          initialFiles={pendingFiles.current}
-          onView={(images, index) => setViewer({ images, index })}
-          onClose={() => {
-            setEditing(null);
-            pendingFiles.current = [];
-          }}
-          onSaved={() => {
-            setEditing(null);
-            pendingFiles.current = [];
-            fetchWeek(monday);
-          }}
-        />
-      )}
-
-      {viewer && (
-        <ImageViewer
-          images={viewer.images}
-          index={viewer.index}
-          onClose={() => setViewer(null)}
-        />
-      )}
-    </main>
+        {viewer && (
+          <ImageViewer
+            images={viewer.images}
+            index={viewer.index}
+            onClose={() => setViewer(null)}
+          />
+        )}
+      </main>
+    </div>
   );
 }
 

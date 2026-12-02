@@ -24,7 +24,7 @@ export default function PageHeader({
         {backLabel}
       </Link>
       <h1 className="shrink-0 text-lg font-semibold">{title}</h1>
-      {sub && <span className="min-w-0 truncate text-xs text-zinc-500">{sub}</span>}
+      {sub && <span className="hidden min-w-0 truncate text-xs text-zinc-500 sm:inline">{sub}</span>}
       {right && <div className="ml-auto flex shrink-0 items-center gap-3">{right}</div>}
     </header>
   );

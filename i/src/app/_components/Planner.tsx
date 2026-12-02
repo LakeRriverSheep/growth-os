@@ -543,7 +543,7 @@ export default function Planner() {
           <span className="hidden text-[11px] text-zinc-600 sm:inline">周计划</span>
         </div>
 
-        <div className="min-w-0 truncate text-sm text-zinc-300">
+        <div className="min-w-0 shrink-0 truncate text-sm text-zinc-300">
           <span className="md:hidden">
             第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
           </span>
@@ -556,18 +556,10 @@ export default function Planner() {
           </span>
         </div>
 
-        {/* 交互提示：只在宽屏露出来，窄屏挤不下 */}
-        <span className="ml-auto hidden shrink-0 text-[11px] text-zinc-600 lg:inline">
-          {narrow ? (
-            <>双指捏合 = 缩放整周 · 长按日程 = 拖动复制 · 左右滑 = 切天</>
-          ) : (
-            <>双指左右滑 / 键盘 ←→ 切周 · 拖动日程块 = 复制 · Shift 拖动 = 移动</>
-          )}
-        </span>
+        {/* 待办收集区塞进页头，省掉原来独占的一行 */}
+        <InboxBar compact />
       </header>
 
-      {/* 待办收集区：随手记，拖进下面日程 */}
-      <InboxBar />
 
       {/* 表头：在滚动容器之外，所以纵向永远贴顶；横向靠 translateX 跟着走 */}
       <div
