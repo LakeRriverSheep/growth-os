@@ -215,8 +215,11 @@ export function MarkdownEditor({
     ta.style.height = `${ta.scrollHeight}px`;
   }, [value, mode, fill]);
 
+  // fill：父容器是 flex-col 且高度由 flex-1 分配（computed height 是 auto），
+  // 所以子元素不能用 h-full（百分比高度对 auto 父级不生效，会退化成一行），
+  // 要用 flex-1 把剩余高度真正吃掉，整块空白区域才都能点进去打字。
   const textareaCls = fill
-    ? "h-full w-full resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
+    ? "min-h-0 w-full flex-1 resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
     : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none";
 
   return (

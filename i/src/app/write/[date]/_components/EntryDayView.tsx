@@ -210,8 +210,8 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
 
       <button onClick={addQuestion} className={addBtn + " shrink-0"}>+ 加一个问题</button>
 
-      {/* 自由填写区：无边框飞书式，直接打字，撑满剩余屏幕 */}
-      <div className="flex min-h-0 flex-1 flex-col pt-2">
+      {/* 自由填写区：无边框飞书式，直接打字，撑满剩余屏幕（问题多时也至少留一块大的） */}
+      <div className="flex min-h-[40dvh] flex-1 flex-col pt-2">
         <div className="shrink-0">
           <p className="text-sm font-semibold text-zinc-200">自由填写</p>
           <p className="mb-1 text-[11px] text-zinc-500">不按问题走，想写什么写什么（支持 Markdown）</p>
