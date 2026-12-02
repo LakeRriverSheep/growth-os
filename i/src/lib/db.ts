@@ -95,6 +95,21 @@ const SCHEMA_MYSQL = `
     INDEX idx_events_date (date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+  -- 每周重复日程的「单日例外」：某一天删除/修改，只影响这一天，其他周照旧
+  CREATE TABLE IF NOT EXISTS event_overrides (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    event_id INT NOT NULL,
+    date VARCHAR(32) NOT NULL,
+    action VARCHAR(16) NOT NULL DEFAULT 'hide',
+    start VARCHAR(8) NULL,
+    end VARCHAR(8) NULL,
+    title VARCHAR(255) NULL,
+    kind VARCHAR(32) NULL,
+    note TEXT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_ov (event_id, date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
   CREATE TABLE IF NOT EXISTS cards (
     id VARCHAR(64) PRIMARY KEY,
     data TEXT NOT NULL,
@@ -245,6 +260,20 @@ const SCHEMA_SQLITE = `
 
   CREATE INDEX IF NOT EXISTS idx_events_date ON events(date);
 
+  CREATE TABLE IF NOT EXISTS event_overrides (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    action TEXT NOT NULL DEFAULT 'hide',
+    start TEXT DEFAULT NULL,
+    end TEXT DEFAULT NULL,
+    title TEXT DEFAULT NULL,
+    kind TEXT DEFAULT NULL,
+    note TEXT DEFAULT NULL,
+    updated_at TEXT DEFAULT (datetime('now', 'localtime')),
+    UNIQUE(event_id, date)
+  );
+
   CREATE TABLE IF NOT EXISTS cards (
     id TEXT PRIMARY KEY,
     data TEXT NOT NULL DEFAULT '{}',
@@ -318,12 +347,21 @@ let mysqlPool: Pool | null = null;
 let ready: Promise<void> | null = null;
 
 // 轻量迁移（仅 SQLite 用；MySQL 建表语句已含全部列）
-const MIGRATIONS: string[] = [];
+const MIGRATIONS: string[] = [
+  // i-020 的单日例外只存了起止时间；现在「仅这一天修改」还要能改标题/分类/备注
+  "ALTER TABLE event_overrides ADD COLUMN title TEXT DEFAULT NULL",
+  "ALTER TABLE event_overrides ADD COLUMN kind TEXT DEFAULT NULL",
+  "ALTER TABLE event_overrides ADD COLUMN note TEXT DEFAULT NULL",
+];
 
 // MySQL 幂等迁移：处理老表结构升级（CREATE TABLE IF NOT EXISTS 不会改已存在的表）
 const MYSQL_MIGRATIONS: string[] = [
   // 存原图 base64，MEDIUMTEXT 最大 16MB 不够 → LONGTEXT（最大 4GB）
   "ALTER TABLE meal_logs MODIFY COLUMN images LONGTEXT",
+  // i-020 的 event_overrides 只有 action/start/end，补上整条改所需的字段
+  "ALTER TABLE event_overrides ADD COLUMN title VARCHAR(255) NULL",
+  "ALTER TABLE event_overrides ADD COLUMN kind VARCHAR(32) NULL",
+  "ALTER TABLE event_overrides ADD COLUMN note TEXT NULL",
 ];
 
 // ---------------- SQLite → MySQL 方言自动转换 ----------------

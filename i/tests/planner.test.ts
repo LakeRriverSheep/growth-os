@@ -21,6 +21,7 @@ import {
   eventsForDate,
   snapDropStart,
   FULL_RANGE,
+  type EventOverride,
   type PlanEvent,
 } from "../src/lib/planner.ts";
 
@@ -446,4 +447,95 @@ test("4 个重叠打包成 1 块，且不吞掉相邻时段的日程", () => {
   const rest = blocks.find((b) => b.title === "午休")!;
   assert.equal(rest.cols, 1);
   assert.ok(rest.top > g.top + g.height - 0.01, "午休应在打包块下方");
+});
+
+// ── 每周重复日程的单日例外 ────────────────────────────────────
+const weeklyTue: PlanEvent = {
+  id: 51,
+  date: "2026-09-15",
+  start: "08:00",
+  end: "09:00",
+  title: "晨跑",
+  kind: "train",
+  note: "操场",
+  weekly: true,
+};
+
+test("单日例外 hide：只藏这一天，其他周同一天照旧", () => {
+  const ovs: EventOverride[] = [{ event_id: 51, date: "2026-12-01", action: "hide" }];
+  assert.deepEqual(eventsForDate("2026-12-01", [weeklyTue], ovs), []);
+  // 下一个周二不受影响
+  assert.equal(eventsForDate("2026-12-08", [weeklyTue], ovs).length, 1);
+  // 同一天的单次日程也不会被误伤
+  const once: PlanEvent = {
+    id: 52,
+    date: "2026-12-01",
+    start: "08:00",
+    end: "09:00",
+    title: "只此一次",
+    kind: "life",
+    note: "",
+    weekly: false,
+  };
+  assert.deepEqual(eventsForDate("2026-12-01", [weeklyTue, once], ovs).map((e) => e.id), [52]);
+});
+
+test("单日例外 edit：只改 12/1 的时间/标题/分类/备注，12/8 仍用原值", () => {
+  const ovs: EventOverride[] = [
+    {
+      event_id: 51,
+      date: "2026-12-01",
+      action: "edit",
+      start: "10:00",
+      end: "11:30",
+      title: "睡过头，改成上午跑",
+      kind: "life",
+      note: "今天晚起",
+    },
+  ];
+
+  const today = eventsForDate("2026-12-01", [weeklyTue], ovs)[0];
+  assert.equal(today.start, "10:00");
+  assert.equal(today.end, "11:30");
+  assert.equal(today.title, "睡过头，改成上午跑");
+  assert.equal(today.kind, "life");
+  assert.equal(today.note, "今天晚起");
+
+  // 下一周同一天：完全回到源事件
+  const next = eventsForDate("2026-12-08", [weeklyTue], ovs)[0];
+  assert.deepEqual(
+    { start: next.start, end: next.end, title: next.title, kind: next.kind, note: next.note },
+    { start: "08:00", end: "09:00", title: "晨跑", kind: "train", note: "操场" },
+  );
+});
+
+test("单日例外兼容旧版 move：只换时间，标题/备注保持原样", () => {
+  const ovs: EventOverride[] = [
+    { event_id: 51, date: "2026-12-01", action: "move", start: "19:00", end: "20:00" },
+  ];
+  const e = eventsForDate("2026-12-01", [weeklyTue], ovs)[0];
+  assert.equal(e.start, "19:00");
+  assert.equal(e.end, "20:00");
+  assert.equal(e.title, "晨跑");
+  assert.equal(e.note, "操场");
+});
+
+test("buildDay 应用单日例外后，块的位置和内容都按例外走", () => {
+  const ovs: EventOverride[] = [
+    {
+      event_id: 51,
+      date: "2026-12-01",
+      action: "edit",
+      start: "20:00",
+      end: "21:00",
+      title: "今晚补跑",
+      kind: "train",
+      note: "",
+    },
+  ];
+  const [block] = buildDay("2026-12-01", [], [weeklyTue], 56, FULL_RANGE, ovs);
+  assert.equal(block.title, "今晚补跑");
+  assert.equal(block.start, "20:00");
+  assert.equal(block.top, pctTop(20 * 60));
+  assert.equal(block.height, pctHeight(20 * 60, 21 * 60));
 });

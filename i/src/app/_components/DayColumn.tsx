@@ -102,7 +102,8 @@ export const DayColumn = memo(function DayColumn({
   /** 正在被拖走的块 key（半透明，提示「它是源」） */
   draggingKey?: string | null;
   onBlank: (date: string, hour: number, title?: string) => void;
-  onEdit: (ev: PlanEvent) => void;
+  /** date = 用户点开这一块时所在的列；weekly 事件的单日例外要用真实日期 */
+  onEdit: (ev: PlanEvent, date: string) => void;
   onBlockDown?: (e: ReactPointerEvent<HTMLElement>, b: DayBlock, date: string) => void;
   onDrop?: (date: string, hour: number, text: string) => void;
 }) {
@@ -142,7 +143,7 @@ export const DayColumn = memo(function DayColumn({
             hourH={hourH}
             open={openKey === b.key}
             onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
-            onEdit={onEdit}
+            onEdit={(ev) => onEdit(ev, date)}
           />
         ) : (
           <TimeBlock
@@ -150,7 +151,7 @@ export const DayColumn = memo(function DayColumn({
             b={b}
             hourH={hourH}
             dimmed={!!draggingKey && b.key === draggingKey}
-            onEdit={onEdit}
+            onEdit={(ev) => onEdit(ev, date)}
             onDown={onBlockDown ? (e) => onBlockDown(e, b, date) : undefined}
           />
         ),

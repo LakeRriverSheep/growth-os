@@ -21,6 +21,7 @@ import {
   hoursInRange,
   pctHeight,
   pctTop,
+  type EventOverride,
   type PlanEvent,
 } from "@/lib/planner";
 import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
@@ -54,6 +55,7 @@ export default function Planner() {
   const [today, setToday] = useState("");
   const [nowMin, setNowMin] = useState(-1);
   const [events, setEvents] = useState<PlanEvent[]>([]);
+  const [overrides, setOverrides] = useState<EventOverride[]>([]);
   const [version, setVersion] = useState(0);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [layout, setLayout] = useState<Layout>({
@@ -135,7 +137,9 @@ export default function Planner() {
     fetch(`/api/events?from=${from}&to=${to}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d) setEvents(Array.isArray(d.events) ? (d.events as PlanEvent[]) : []);
+        if (!alive || !d) return;
+        setEvents(Array.isArray(d.events) ? (d.events as PlanEvent[]) : []);
+        setOverrides(Array.isArray(d.overrides) ? (d.overrides as EventOverride[]) : []);
       })
       .catch(() => {});
     return () => {
@@ -177,9 +181,9 @@ export default function Planner() {
     () =>
       cols.map((d) => ({
         date: d,
-        blocks: buildDay(d, coursesOnDate(d), events, hourH, viewRange),
+        blocks: buildDay(d, coursesOnDate(d), events, hourH, viewRange, overrides),
       })),
-    [cols, events, hourH, viewRange],
+    [cols, events, hourH, viewRange, overrides],
   );
 
   /** 本周最早的一个日程开始时间（用于首屏滚动定位） */
@@ -299,18 +303,21 @@ export default function Planner() {
     [openNew],
   );
 
-  async function handleSave(p: SheetPayload) {
+  /** scopeDate 存在 = 只改这一天（写单日例外）；clearDate 存在 = 整条改时清掉这天的旧例外 */
+  async function handleSave(p: SheetPayload, scopeDate?: string, clearDate?: string) {
     const id = sheet?.mode === "edit" ? sheet.event.id : 0;
     await fetch("/api/events", {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(id ? { id, ...p } : p),
+      body: JSON.stringify(id ? { id, ...p, scopeDate, clearDate } : p),
     });
     setVersion((v) => v + 1);
   }
 
-  async function handleDelete(id: number) {
-    await fetch(`/api/events?id=${id}`, { method: "DELETE" });
+  /** date 存在 = 仅这一天隐藏（写单日例外）；缺省 = 删掉整条（含所有例外） */
+  async function handleDelete(id: number, date?: string) {
+    const q = date ? `?id=${id}&date=${date}` : `?id=${id}`;
+    await fetch(`/api/events${q}`, { method: "DELETE" });
     setVersion((v) => v + 1);
   }
 
@@ -368,11 +375,12 @@ export default function Planner() {
     onDrop: commitDrop,
   });
 
-  /** 稳定的回调：切天时 DayColumn 才能靠 memo 整个跳过重渲染 */
+  /** 稳定的回调：切天时 DayColumn 才能靠 memo 整个跳过重渲染。
+   *  date = 用户点开这一块时所在的列（weekly 事件「仅这一天」要用到真实日期） */
   const openEdit = useCallback(
-    (ev: PlanEvent) => {
+    (ev: PlanEvent, date: string) => {
       if (consumeClick()) return;
-      setSheet({ mode: "edit", event: ev });
+      setSheet({ mode: "edit", event: ev, date });
     },
     [consumeClick],
   );

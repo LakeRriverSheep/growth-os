@@ -256,10 +256,48 @@ export function parityLabel(weeks: string): string {
   return m ? `${m[1]}周` : "";
 }
 
-/** 该日期命中的自定义日程：weekly 的按星期几匹配，其余按日期精确匹配 */
-export function eventsForDate(date: string, events: PlanEvent[]): PlanEvent[] {
+/** 每周重复日程的单日例外：某一天把它藏起来、或只改这一天的时间/内容，其他周照旧。
+ *  - hide：这一天不显示；
+ *  - edit：这一天用 override 里的字段覆盖（可选字段为空表示沿用原事件）；
+ *  - move：旧版本只存了起止时间的例外，仍兼容读取。 */
+export type EventOverride = {
+  event_id: number;
+  date: string;
+  action: "hide" | "edit" | "move";
+  start?: string;
+  end?: string;
+  title?: string;
+  kind?: EventKind;
+  note?: string;
+};
+
+/** 该日期命中的自定义日程：weekly 的按星期几匹配，其余按日期精确匹配；
+ *  被 override 覆盖的那一天会先过滤掉（hide）或替换字段（edit / move）。 */
+export function eventsForDate(
+  date: string,
+  events: PlanEvent[],
+  overrides: EventOverride[] = [],
+): PlanEvent[] {
   const wd = weekdayCn(date);
-  return events.filter((e) => (e.weekly ? weekdayCn(e.date) === wd : e.date === date));
+  const ov = new Map<number, EventOverride>();
+  for (const o of overrides) if (o.date === date) ov.set(o.event_id, o);
+  return events
+    .filter((e) => (e.weekly ? weekdayCn(e.date) === wd : e.date === date))
+    .filter((e) => ov.get(e.id)?.action !== "hide")
+    .map((e) => {
+      const o = ov.get(e.id);
+      if (!o || o.action === "hide") return e;
+      const patch: Partial<PlanEvent> = {};
+      if (o.start) patch.start = o.start;
+      if (o.end) patch.end = o.end;
+      // move 是旧版「只改时间」的例外；edit 才是整条字段覆盖（note 可以改成空串）
+      if (o.action === "edit") {
+        if (o.title != null) patch.title = o.title;
+        if (o.kind) patch.kind = o.kind;
+        if (o.note != null) patch.note = o.note;
+      }
+      return { ...e, ...patch };
+    });
 }
 
 /** 课程 → 可视块（供日历渲染） */
@@ -285,6 +323,7 @@ export function buildDay(
   events: PlanEvent[],
   hourH = 56,
   range: ViewRange = FULL_RANGE,
+  overrides: EventOverride[] = [],
 ): DayBlock[] {
   type Raw = {
     key: string;
@@ -318,7 +357,7 @@ export function buildDay(
     });
   }
 
-  for (const e of eventsForDate(date, events)) {
+  for (const e of eventsForDate(date, events, overrides)) {
     const r = axisRange(e.start, e.end);
     if (!r) continue;
     raws.push({
