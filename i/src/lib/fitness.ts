@@ -181,9 +181,12 @@ const LIB: Record<string, Move[]> = {
     { name: "哑铃俯身划船", pattern: "拉", muscle: "背 · 后束", compound: true, cue: "双腿分开俯身，双手自然下垂，拉向髋部", popularity: 7, difficulty: "中级" },
     // 肩
     { name: "哑铃站姿肩推", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "哑铃举到耳朵两侧，推起不锁死肘", popularity: 8, difficulty: "初级" },
+    { name: "哑铃坐姿推肩", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "靠背贴紧，哑铃从耳朵两侧向上推，下放到与肩平", popularity: 9, difficulty: "初级" },
+    { name: "哑铃阿诺德推举", pattern: "推", muscle: "肩 · 前束", compound: true, cue: "推起时手腕外旋，肘从身前划到身体两侧", popularity: 7, difficulty: "中级" },
     { name: "哑铃侧平举", pattern: "推", muscle: "中束", compound: false, cue: "肘微屈，抬到与肩平，不耸肩", popularity: 8, difficulty: "初级" },
     { name: "哑铃前平举", pattern: "推", muscle: "前束", compound: false, cue: "抬到与肩平，控制下放", popularity: 5, difficulty: "初级" },
     { name: "哑铃俯身飞鸟", pattern: "拉", muscle: "后束", compound: false, cue: "俯身 45°，肘微屈，向两侧张开", popularity: 7, difficulty: "初级" },
+    { name: "哑铃俯身提拉", pattern: "拉", muscle: "后束 · 斜方", compound: false, cue: "俯身，肘向两侧上方提，别耸肩", popularity: 6, difficulty: "中级" },
     // 手臂
     { name: "哑铃弯举", pattern: "拉", muscle: "二头", compound: false, cue: "上臂固定不动，慢下放 2 秒", popularity: 7, difficulty: "初级" },
     { name: "哑铃锤式弯举", pattern: "拉", muscle: "二头 · 前臂", compound: false, cue: "中立握（拇指朝前），减少手腕借力", popularity: 5, difficulty: "初级" },
@@ -215,12 +218,15 @@ const LIB: Record<string, Move[]> = {
     { name: "史密斯深蹲", pattern: "蹲", muscle: "股四头 · 臀", compound: true, cue: "脚略向前站，靠背稳杆", popularity: 6, difficulty: "初级" },
     { name: "史密斯卧推", pattern: "推", muscle: "胸 · 前束", compound: true, cue: "轨迹固定，专注胸部发力", popularity: 6, difficulty: "初级" },
     { name: "史密斯上斜卧推", pattern: "推", muscle: "上胸", compound: true, cue: "凳调好角度，重点推上胸", popularity: 5, difficulty: "初级" },
+    { name: "史密斯坐姿推肩", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "凳背调直，杆下放到下巴附近，推起不锁肘", popularity: 8, difficulty: "初级" },
     { name: "史密斯划船", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "俯身稳定，拉向下腹部", popularity: 5, difficulty: "初级" },
     { name: "史密斯耸肩", pattern: "拉", muscle: "斜方", compound: false, cue: "直上直下", popularity: 3, difficulty: "初级" },
   ],
   "坐姿器械": [
     { name: "坐姿推胸", pattern: "推", muscle: "胸 · 前束", compound: true, cue: "靠背贴紧，推出时呼气", popularity: 7, difficulty: "初级" },
     { name: "器械夹胸（Pec Deck）", pattern: "推", muscle: "胸", compound: false, cue: "手柄与肩平，回放时肩胛打开，顶峰挤压 2 秒", popularity: 8, difficulty: "初级" },
+    { name: "器械坐姿推肩", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "背贴靠垫，把手与肩同高，推起不耸肩", popularity: 9, difficulty: "初级" },
+    { name: "器械侧平举", pattern: "推", muscle: "中束", compound: false, cue: "肘微屈，抬到与肩平，控制下放", popularity: 6, difficulty: "初级" },
     { name: "高位下拉", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "拉到锁骨，回放控制 2 秒", popularity: 9, difficulty: "初级" },
     { name: "高位下拉（窄握 V 把）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "窄握 + V 把，肘贴身体，重点刺激下缘", popularity: 7, difficulty: "初级" },
     { name: "坐姿划船", pattern: "拉", muscle: "背 · 后束", compound: true, cue: "挺胸不弓腰，拉到小腹", popularity: 8, difficulty: "初级" },
@@ -297,6 +303,9 @@ const START_KG: Record<string, number> = {
   "哑铃单臂划船": 0.2,
   "哑铃俯身划船": 0.18,
   "哑铃站姿肩推": 0.12,
+  "哑铃坐姿推肩": 0.12,
+  "哑铃阿诺德推举": 0.1,
+  "哑铃俯身提拉": 0.05,
   "哑铃侧平举": 0.05,
   "哑铃前平举": 0.05,
   "哑铃俯身飞鸟": 0.05,
@@ -323,11 +332,14 @@ const START_KG: Record<string, number> = {
   "史密斯深蹲": 0.4,
   "史密斯卧推": 0.3,
   "史密斯上斜卧推": 0.28,
+  "史密斯坐姿推肩": 0.25,
   "史密斯划船": 0.3,
   "史密斯耸肩": 0.4,
 
   "坐姿推胸": 0.4,
   "器械夹胸（Pec Deck）": 0.3,
+  "器械坐姿推肩": 0.35,
+  "器械侧平举": 0.05,
   "高位下拉": 0.4,
   "高位下拉（窄握 V 把）": 0.35,
   "坐姿划船": 0.35,
@@ -1024,6 +1036,17 @@ export function listAllMoves(): Move[] {
     for (const m of list) out.push({ ...m, equipment: equip });
   }
   return out.sort((a, b) => b.popularity - a.popularity);
+}
+
+/** 按「常用分数」排序：练得多的在前，其次按热度。
+ *  「添加动作」用它把常练的排前面；没有统计数据时就是原来的热度排序。 */
+export function rankMovesByFreq<T extends { name: string; popularity: number }>(
+  moves: T[],
+  freq: Record<string, number> = {},
+): T[] {
+  return [...moves].sort(
+    (a, b) => (freq[b.name] ?? 0) - (freq[a.name] ?? 0) || b.popularity - a.popularity,
+  );
 }
 
 export function movesByEquipment(): Record<string, Move[]> {

@@ -2,7 +2,14 @@
 // 运行：node --experimental-strip-types --test tests/fitness.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateFitnessPlan, listAllMoves, type FitnessInput } from "../src/lib/fitness.ts";
+import {
+  generateFitnessPlan,
+  listAllMoves,
+  movesByPart,
+  movesByPartEquip,
+  rankMovesByFreq,
+  type FitnessInput,
+} from "../src/lib/fitness.ts";
 
 // 以江洋真实数据为基准的输入
 function baseInput(overrides: Partial<FitnessInput> = {}): FitnessInput {
@@ -319,4 +326,36 @@ test("userPicks 为空/完全没传 → 走引擎兜底（与 v3 行为兼容）
   const b = generateFitnessPlan(baseInput({ userPicks: undefined }));
   assert.equal(a.overview.splitName, b.overview.splitName);
   assert.equal(a.schedule[0].exercises.length, b.schedule[0].exercises.length);
+});
+
+test("动作库补齐坐姿推肩：哑铃 / 器械 / 史密斯三个版本都在肩部位", () => {
+  const all = listAllMoves();
+  const names = all.map((m) => m.name);
+  for (const n of ["哑铃坐姿推肩", "器械坐姿推肩", "史密斯坐姿推肩"]) {
+    assert.ok(names.includes(n), `动作库缺少 ${n}`);
+  }
+  const shoulder = movesByPart()["肩"].map((m) => m.name);
+  for (const n of ["哑铃坐姿推肩", "器械坐姿推肩", "史密斯坐姿推肩"]) {
+    assert.ok(shoulder.includes(n), `肩部位缺少 ${n}`);
+  }
+  // 器械筛选「哑铃」时能直接看到坐姿推肩
+  const dumbbellSeated = all.find((m) => m.name === "哑铃坐姿推肩")!;
+  assert.equal(dumbbellSeated.equipment, "哑铃");
+  const shoulderDumbbell = movesByPartEquip("肩", "哑铃");
+  assert.ok(shoulderDumbbell.some((m) => m.name === "哑铃坐姿推肩"));
+  assert.ok(shoulderDumbbell.every((m) => m.equipment === "哑铃"));
+});
+
+test("常用动作排序：练得多的在前，其次按热度；无统计时保持热度序", () => {
+  const all = listAllMoves();
+  const ranked = rankMovesByFreq(all, { 器械坐姿推肩: 30, 哑铃侧平举: 20 });
+  assert.equal(ranked[0].name, "器械坐姿推肩");
+  assert.equal(ranked[1].name, "哑铃侧平举");
+
+  // 没有统计 → 和 listAllMoves 的热度顺序一致
+  const plain = rankMovesByFreq(all, {});
+  assert.deepEqual(
+    plain.slice(0, 5).map((m) => m.name),
+    all.slice(0, 5).map((m) => m.name),
+  );
 });

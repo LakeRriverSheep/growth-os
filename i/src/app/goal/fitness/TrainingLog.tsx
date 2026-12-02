@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
+  listAllMoves,
+  rankMovesByFreq,
   EQUIPMENT_GROUP_KEYS,
   PARTS,
   type PartKey,
@@ -79,6 +81,10 @@ export default function TrainingLog() {
   /** 加了动作、还没加第一组的（存 localStorage，刷新不丢）。key = 日期 */
   const [pending, setPending] = useState<Record<string, string[]>>({});
 
+  /** 动作使用统计：历史训练里出现在多少天（服务端）+ 本机点「加动作」的次数（localStorage） */
+  const [historyDays, setHistoryDays] = useState<Record<string, number>>({});
+  const [addCounts, setAddCounts] = useState<Record<string, number>>({});
+
   const [restSec, setRestSec] = useState(90);
   /** 做完一组是否自动起休息倒计时；默认关 —— 补录时不该被打扰 */
   const [autoRest, setAutoRest] = useState(false);
@@ -108,6 +114,54 @@ export default function TrainingLog() {
       // 忽略
     }
   }, []);
+
+  // 本机「加动作」计数：服务端统计只算已经落库的组，待开始的动作先靠它补上
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("i:fit:move-adds");
+      if (!raw) return;
+      const data = JSON.parse(raw) as unknown;
+      if (!data || typeof data !== "object") return;
+      const map: Record<string, number> = {};
+      for (const [name, n] of Object.entries(data as Record<string, unknown>)) {
+        const count = Number(n);
+        if (name && Number.isFinite(count) && count > 0) map[name] = count;
+      }
+      setAddCounts(map);
+    } catch {
+      // 忽略坏数据
+    }
+  }, []);
+
+  // 服务端动作统计：有历史数据时「常用」入口第一次打开就有内容
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/exercise-stats")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive || !Array.isArray(data)) return;
+        const map: Record<string, number> = {};
+        for (const item of data as { name?: unknown; days?: unknown }[]) {
+          const name = typeof item?.name === "string" ? item.name : "";
+          const days = Number(item?.days);
+          if (name && Number.isFinite(days) && days > 0) map[name] = days;
+        }
+        setHistoryDays(map);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /** 排序分数：练过的天数 + 本机添加次数，越大越常练 */
+  const moveFreq = useMemo(() => {
+    const map: Record<string, number> = { ...historyDays };
+    for (const [name, n] of Object.entries(addCounts)) {
+      map[name] = (map[name] ?? 0) + n;
+    }
+    return map;
+  }, [historyDays, addCounts]);
 
   // 当前周一对应的 7 天（周一 → 周日）
   const days = useMemo(() => (monday ? weekDates(monday) : []), [monday]);
@@ -247,7 +301,18 @@ export default function TrainingLog() {
   function addExercise(date: string, name: string) {
     const n = name.trim();
     if (!n) return;
-    if (!groupsOf(date).some(([x]) => x === n)) savePending(date, [...(pending[date] ?? []), n]);
+    if (groupsOf(date).some(([x]) => x === n)) return;
+    savePending(date, [...(pending[date] ?? []), n]);
+    // 记一次「加动作」，下次打开选择器时常用的会排到前面
+    setAddCounts((prev) => {
+      const next = { ...prev, [n]: (prev[n] ?? 0) + 1 };
+      try {
+        localStorage.setItem("i:fit:move-adds", JSON.stringify(next));
+      } catch {
+        // 隐私模式
+      }
+      return next;
+    });
   }
 
   function rowsOf(date: string, name: string): SetRow[] {
@@ -452,6 +517,7 @@ export default function TrainingLog() {
             <AddExerciseMenu
               days={days}
               today={today}
+              freq={moveFreq}
               onPick={(date, name) => addExercise(date, name)}
             />
           </div>
@@ -495,7 +561,7 @@ export default function TrainingLog() {
                         {totalSets} 组{totalLoad > 0 ? ` · ${Math.round(totalLoad)}kg` : ""}
                       </span>
                       <div className="ml-auto">
-                        <AddExerciseMenu days={[d]} today={today} onPick={(_, name) => addExercise(d, name)} compact />
+                        <AddExerciseMenu days={[d]} today={today} freq={moveFreq} onPick={(_, name) => addExercise(d, name)} compact />
                       </div>
                     </div>
 
@@ -662,11 +728,14 @@ function NumInput({ value, onChange }: { value: string; onChange: (v: string) =>
 function AddExerciseMenu({
   days,
   today,
+  freq = {},
   onPick,
   compact = false,
 }: {
   days: string[];
   today: string;
+  /** 动作 → 常用分数（历史天数 + 本机添加次数），用于排序和「常用」快捷入口 */
+  freq?: Record<string, number>;
   onPick: (date: string, name: string) => void;
   compact?: boolean;
 }) {
@@ -698,10 +767,24 @@ function AddExerciseMenu({
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
 
+  /** 全量动作：用来把「常用」的名字映射回动作对象（含部位/器械） */
+  const allMoves = useMemo(() => listAllMoves(), []);
+
+  /** 顶部「常用」快捷入口：按使用频率取前 5 个 */
+  const topMoves = useMemo(
+    () =>
+      rankMovesByFreq(
+        allMoves.filter((m) => (freq[m.name] ?? 0) > 0),
+        freq,
+      ).slice(0, 5),
+    [allMoves, freq],
+  );
+
   const moves = useMemo(() => {
     if (!part) return [];
-    return movesByPartEquip(part, equip);
-  }, [part, equip]);
+    // 常练的排前面，其次按业内热度；第一次用没有统计时就是原来的热度排序
+    return rankMovesByFreq(movesByPartEquip(part, equip), freq);
+  }, [part, equip, freq]);
 
   function pickMove(name: string) {
     const d = compact ? days[0] : date;
@@ -726,7 +809,7 @@ function AddExerciseMenu({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
+        <div className="absolute right-0 top-full z-50 mt-1 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
           {/* 第一级：日期（仅非 compact 多天时显示） */}
           {!compact && days.length > 1 && (
             <div className="mb-2 flex flex-wrap gap-1">
@@ -747,25 +830,51 @@ function AddExerciseMenu({
             </div>
           )}
 
-          {/* 第二级：部位 */}
+          {/* 第二级：部位（顶部先给常用的快捷入口） */}
           {!part ? (
-            <ul>
-              {PARTS.map((p) => (
-                <li key={p}>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      setPart(p);
-                    }}
-                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                  >
-                    <span>{p}</span>
-                    <span className="text-[11px] text-zinc-600">›</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              {topMoves.length > 0 && (
+                <div className="mb-2">
+                  <p className="px-2 pb-1 text-[10px] font-medium tracking-wide text-zinc-500">
+                    常用动作
+                  </p>
+                  <ul>
+                    {topMoves.map((m) => (
+                      <li key={m.name}>
+                        <button
+                          type="button"
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            pickMove(m.name);
+                          }}
+                          className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                        >
+                          {m.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="my-1 border-t border-zinc-800" />
+                </div>
+              )}
+              <ul>
+                {PARTS.map((p) => (
+                  <li key={p}>
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        setPart(p);
+                      }}
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                    >
+                      <span>{p}</span>
+                      <span className="text-[11px] text-zinc-600">›</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
             <>
               {/* 返回部位 */}
