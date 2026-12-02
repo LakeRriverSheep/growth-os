@@ -1,11 +1,13 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, REFLECT_QUESTIONS, type DailyEntry, type EntryType, type ReflectQuestion } from "@/lib/entries";
 import { MarkdownEditor } from "@/app/_components/Markdown";
+import { useAutoSave } from "@/lib/useAutoSave";
 
 // 日视图：三个 tab（规划/反思/想法）
 // 规划/想法：大片自由写（Markdown，编辑/预览切换）
-// 反思：可增删的问题模板 + 一个自由填写区（Markdown），自动保存（800ms debounce）
+// 反思：可增删的问题模板 + 一个自由填写区（Markdown）
+// 保存：有改动 400ms 内落库（连续打字也会存），另写 localStorage 草稿兜底
 
 const FREE_KEY = "自由"; // 反思里自由填写区的标签，存 content 时用「【自由】\n内容」占位
 
@@ -59,9 +61,9 @@ export default function EntryDayView({ date }: { date: string }) {
       {loading ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : active === "reflect" ? (
-        <ReflectEditor date={date} initial={contentFor("reflect")} />
+        <ReflectEditor key={`${date}:reflect`} date={date} initial={contentFor("reflect")} />
       ) : (
-        <FreeEditor key={active} date={date} type={active} initial={contentFor(active)} />
+        <FreeEditor key={`${date}:${active}`} date={date} type={active} initial={contentFor(active)} />
       )}
     </main>
   );
@@ -71,8 +73,6 @@ export default function EntryDayView({ date }: { date: string }) {
 function ReflectEditor({ date, initial }: { date: string; initial: string }) {
   const [questions, setQuestions] = useState<ReflectQuestion[]>(REFLECT_QUESTIONS);
   const [answers, setAnswers] = useState<Record<string, string>>(() => parseAnswers(initial));
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
-  const readyRef = useRef(false);
 
   // 加载问题模板（可增删）
   useEffect(() => {
@@ -88,43 +88,15 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
     };
   }, []);
 
-  // 拼接 content 并保存
-  const save = useCallback(
-    async (map: Record<string, string>, qs: ReflectQuestion[]) => {
-      setSaving("saving");
-      // 拼成 "【label】\n内容\n\n" 格式存回 content；自由填写区用「自由」标签
-      const blocks: string[] = [];
-      for (const q of qs) {
-        const v = (map[q.key] ?? "").trim();
-        if (v) blocks.push(`【${q.label}】\n${v}`);
-      }
-      const free = (map[FREE_KEY] ?? "").trim();
-      if (free) blocks.push(`【${FREE_KEY}】\n${free}`);
-      const content = blocks.join("\n\n");
-      try {
-        await fetch("/api/entries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date, type: "reflect", content }),
-        });
-        setSaving("saved");
-        setTimeout(() => setSaving("idle"), 1500);
-      } catch {
-        setSaving("idle");
-      }
-    },
-    [date],
-  );
-
-  // answers / questions 变化后 debounce 自动保存（跳过首次渲染）
-  useEffect(() => {
-    if (!readyRef.current) {
-      readyRef.current = true;
-      return;
-    }
-    const t = setTimeout(() => save(answers, questions), 800);
-    return () => clearTimeout(t);
-  }, [answers, questions, save]);
+  // 内容变化就保存（400ms 内落库，连续打字也会周期性存），草稿兜底
+  const content = useMemo(() => buildReflectContent(answers, questions), [answers, questions]);
+  const { status, flush } = useAutoSave({
+    date,
+    type: "reflect",
+    content,
+    draftKey: `i:entry:draft:${date}:reflect`,
+    onRestore: (draft) => setAnswers(parseAnswers(draft)),
+  });
 
   const setAnswer = (key: string, val: string) => {
     setAnswers((m) => ({ ...m, [key]: val }));
@@ -176,9 +148,10 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-4">
       <p className="shrink-0 text-xs text-zinc-500">
-        反思 · 回答下面的问题（可增删），下面还有自由填写区，停顿即自动保存
-        {saving === "saving" && <span className="ml-2 text-amber-400">保存中…</span>}
-        {saving === "saved" && <span className="ml-2 text-green-400">已保存</span>}
+        反思 · 回答下面的问题（可增删），下面还有自由填写区，有改动就自动保存
+        {status === "saving" && <span className="ml-2 text-amber-400">保存中…</span>}
+        {status === "saved" && <span className="ml-2 text-green-400">已保存</span>}
+        {status === "error" && <span className="ml-2 text-red-400">保存失败，正在重试…</span>}
       </p>
 
       {questions.map((q, i) => (
@@ -187,6 +160,10 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
             <input
               value={q.label}
               onChange={(e) => setQuestion(i, "label", e.target.value)}
+              onBlur={() => {
+                void persistQuestions(questions);
+                void flush();
+              }}
               placeholder="问题标题"
               className={inputCls + " flex-1 font-semibold"}
             />
@@ -195,12 +172,17 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
           <input
             value={q.hint}
             onChange={(e) => setQuestion(i, "hint", e.target.value)}
+            onBlur={() => {
+              void persistQuestions(questions);
+              void flush();
+            }}
             placeholder="提示（可留空）"
             className={inputCls + " mt-1.5 w-full text-xs text-zinc-400"}
           />
           <textarea
             value={answers[q.key] ?? ""}
             onChange={(e) => setAnswer(q.key, e.target.value)}
+            onBlur={() => void flush()}
             placeholder="写你的回答…"
             rows={3}
             className="mt-2 w-full resize-none rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600"
@@ -219,12 +201,33 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
         <MarkdownEditor
           value={answers[FREE_KEY] ?? ""}
           onChange={(v) => setAnswer(FREE_KEY, v)}
+          onBlur={() => void flush()}
           placeholder="自由记录今天的反思…"
           fill
         />
       </div>
     </div>
   );
+}
+
+// 把「问题答案 + 自由填写」拼回 daily_entries.content。
+// 不在当前问题列表里的历史答案也原样保留，避免增删问题后把旧内容写丢。
+function buildReflectContent(map: Record<string, string>, qs: ReflectQuestion[]): string {
+  const blocks: string[] = [];
+  const used = new Set<string>();
+  for (const q of qs) {
+    used.add(q.key);
+    const v = (map[q.key] ?? "").trim();
+    if (v) blocks.push(`【${q.label}】\n${v}`);
+  }
+  for (const [key, raw] of Object.entries(map)) {
+    if (key === FREE_KEY || used.has(key)) continue;
+    const v = (raw ?? "").trim();
+    if (v) blocks.push(`【${key}】\n${v}`);
+  }
+  const free = (map[FREE_KEY] ?? "").trim();
+  if (free) blocks.push(`【${FREE_KEY}】\n${free}`);
+  return blocks.join("\n\n");
 }
 
 // 从已有 content 解析回各题答案（按 "【label】\n内容" 分块），自由区标签「自由」
@@ -260,55 +263,30 @@ function FreeEditor({
   initial: string;
 }) {
   const [content, setContent] = useState(initial);
-  const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
-  const readyRef = useRef(false);
-
-  const save = useCallback(
-    async (val: string) => {
-      setSaving("saving");
-      try {
-        await fetch("/api/entries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date, type, content: val }),
-        });
-        setSaving("saved");
-        setTimeout(() => setSaving("idle"), 1500);
-      } catch {
-        setSaving("idle");
-      }
-    },
-    [date, type],
-  );
-
-  // content 变化后 debounce 自动保存（跳过首次渲染）
-  useEffect(() => {
-    if (!readyRef.current) {
-      readyRef.current = true;
-      return;
-    }
-    const t = setTimeout(() => save(content), 800);
-    return () => clearTimeout(t);
-  }, [content, save]);
-
-  const onChange = (val: string) => {
-    setContent(val);
-  };
+  const { status, flush } = useAutoSave({
+    date,
+    type,
+    content,
+    draftKey: `i:entry:draft:${date}:${type}`,
+    onRestore: setContent,
+  });
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-2 flex shrink-0 items-center justify-between">
         <p className="text-xs text-zinc-500">
-          {ENTRY_LABELS[type]} · 自由写（支持 Markdown），停顿即自动保存
+          {ENTRY_LABELS[type]} · 自由写（支持 Markdown），有改动就自动保存
         </p>
         <p className="text-xs">
-          {saving === "saving" && <span className="text-amber-400">保存中…</span>}
-          {saving === "saved" && <span className="text-green-400">已保存</span>}
+          {status === "saving" && <span className="text-amber-400">保存中…</span>}
+          {status === "saved" && <span className="text-green-400">已保存</span>}
+          {status === "error" && <span className="text-red-400">保存失败，正在重试…</span>}
         </p>
       </div>
       <MarkdownEditor
         value={content}
-        onChange={onChange}
+        onChange={setContent}
+        onBlur={() => void flush()}
         placeholder={
           type === "plan"
             ? "今天打算做什么？写下你的计划…（支持 # 标题、- 列表、**加粗** 等 Markdown）"

@@ -193,12 +193,14 @@ function render(source: string): React.ReactNode[] {
 export function MarkdownEditor({
   value,
   onChange,
+  onBlur,
   placeholder,
   autoFocus,
   fill,
 }: {
   value: string;
   onChange: (v: string) => void;
+  onBlur?: () => void;
   placeholder?: string;
   autoFocus?: boolean;
   fill?: boolean;
@@ -247,6 +249,7 @@ export function MarkdownEditor({
           ref={taRef}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           placeholder={placeholder}
           autoFocus={autoFocus}
           rows={fill ? undefined : 1}
