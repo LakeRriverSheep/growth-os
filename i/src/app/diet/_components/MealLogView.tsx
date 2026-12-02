@@ -74,7 +74,7 @@ export default function MealLogView({
   const pendingFiles = useRef<File[]>([]);
 
   return (
-    <main className="flex min-h-[100dvh] w-full flex-col px-4 pb-6 pt-4 sm:px-6">
+    <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       {/* 周切换 */}
       <div className="mb-4 flex shrink-0 items-center justify-between">
         <button
@@ -183,7 +183,7 @@ function DayColumn({
   const isToday = date === today;
   return (
     <div
-      className={`flex w-72 shrink-0 flex-col rounded-2xl border p-2.5 sm:w-80 ${
+      className={`flex min-h-0 w-72 shrink-0 flex-col rounded-2xl border p-2.5 sm:w-80 ${
         isToday ? "border-amber-500/50 bg-zinc-900/60" : "border-zinc-800 bg-zinc-900/30"
       }`}
     >
@@ -218,21 +218,56 @@ function DayColumn({
             >
               <p className="shrink-0 px-0.5 text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
               {log && log.images.length > 0 ? (
-                <div className="mt-1 min-h-0 flex-1 space-y-1 overflow-y-auto">
-                  {log.images.map((img, idx) => (
-                    <img
-                      key={idx}
-                      src={img}
-                      alt=""
-                      className="w-full cursor-zoom-in rounded-lg object-cover"
-                      loading="lazy"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onView(log.images, idx);
-                      }}
-                    />
-                  ))}
-                </div>
+                log.images.length === 1 ? (
+                  /* 单图：直接铺满这一餐剩下的高度，不按原图比例把卡片撑高 */
+                  <img
+                    src={log.images[0]}
+                    alt=""
+                    className="mt-1 min-h-0 w-full flex-1 cursor-zoom-in rounded-lg bg-zinc-900 object-cover"
+                    loading="lazy"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onView(log.images, 0);
+                    }}
+                  />
+                ) : (
+                  /* 多图：固定小宫格（最多露 3 张，多出的用 +N 提示），
+                     每格都是同一比例，几张嘴的卡片高度不会再被不同原图比例拉歪。 */
+                  <div
+                    className={`mt-1 grid min-h-0 flex-1 content-start gap-1 ${
+                      log.images.length === 2 ? "grid-cols-2" : "grid-cols-3"
+                    }`}
+                  >
+                    {log.images.slice(0, 3).map((img, idx) => {
+                      const extra = log.images.length - 3;
+                      return (
+                        <button
+                          type="button"
+                          key={idx}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onView(log.images, idx);
+                          }}
+                          className="relative block min-h-0 w-full overflow-hidden rounded-lg bg-zinc-900"
+                        >
+                          <img
+                            src={img}
+                            alt=""
+                            loading="lazy"
+                            className={`w-full object-cover ${
+                              log.images.length === 2 ? "aspect-[4/3]" : "aspect-square"
+                            }`}
+                          />
+                          {idx === 2 && extra > 0 && (
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/65 text-sm font-semibold text-white">
+                              +{extra}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )
               ) : (
                 <p className="mt-1 px-0.5 text-[11px] text-zinc-600">拖图或点此记录</p>
               )}
