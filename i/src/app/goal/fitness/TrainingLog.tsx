@@ -417,7 +417,7 @@ export default function TrainingLog() {
   /** 单组行：折叠时只显示上面那行 ×N，展开后才逐组编辑 */
   const renderSetRow = (r: SetRow, i: number, name: string) => (
     <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
-      <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
+      <div className="grid grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
         <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
         <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
         <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
@@ -679,7 +679,7 @@ export default function TrainingLog() {
                             </div>
 
                             {/* 列头 */}
-                            <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600">
+                            <div className="grid grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600">
                               <span>组</span>
                               <span>重量kg</span>
                               <span>次数</span>
@@ -702,7 +702,7 @@ export default function TrainingLog() {
                                       setOpenGroups((prev) => ({ ...prev, [key]: !open }))
                                     }
                                     title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
-                                    className="grid w-full grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60"
+                                    className="grid w-full grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60"
                                   >
                                     <span className="text-[11px] tabular-nums text-zinc-500">
                                       {g.start + 1}-{g.start + g.rows.length}
