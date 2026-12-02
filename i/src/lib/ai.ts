@@ -83,7 +83,7 @@ type ContentPart =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } };
 
-type ChatResult = {
+export type ChatResult = {
   ok: true;
   text: string;
 } | {
@@ -198,4 +198,13 @@ export async function aiJson<T>(
   const parsed = parseJsonLoose<T>(res.text);
   if (!parsed) return { data: null, error: "AI 输出不是合法 JSON" };
   return { data: parsed };
+}
+
+/** 纯文本生成：返回模型原文输出（不强制 JSON），失败返回 { ok:false, error } */
+export async function aiText(
+  system: string,
+  user: string,
+  opts: { maxTokens?: number; temperature?: number; timeoutMs?: number } = {},
+): Promise<ChatResult> {
+  return chatRaw(system, user, opts);
 }

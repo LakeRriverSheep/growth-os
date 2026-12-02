@@ -240,6 +240,7 @@ function ReflectEditor({
           onBlur={() => void flush()}
           placeholder="自由记录今天的反思…"
           fill
+          summarizeKind="reflect"
         />
       </div>
     </div>
@@ -333,6 +334,7 @@ function FreeEditor({
         }
         autoFocus
         fill
+        summarizeKind={type}
       />
     </div>
   );

@@ -197,6 +197,7 @@ export function MarkdownEditor({
   placeholder,
   autoFocus,
   fill,
+  summarizeKind,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -204,8 +205,12 @@ export function MarkdownEditor({
   placeholder?: string;
   autoFocus?: boolean;
   fill?: boolean;
+  summarizeKind?: string;
 }) {
   const [mode, setMode] = useState<"edit" | "preview">("edit");
+  const [summary, setSummary] = useState<string | null>(null);
+  const [summarizing, setSummarizing] = useState(false);
+  const [summarizeError, setSummarizeError] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
 
   // 非 fill：自动增高，内容撑开，不出现内部滚动条，整页随之滚动
@@ -223,6 +228,37 @@ export function MarkdownEditor({
   const textareaCls = fill
     ? "min-h-0 w-full flex-1 resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
     : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none";
+
+  async function handleSummarize() {
+    const text = value.trim();
+    if (!text) {
+      setSummary(null);
+      setSummarizeError("还没有内容，先写点什么再总结");
+      return;
+    }
+    setSummarizing(true);
+    setSummarizeError(null);
+    try {
+      const res = await fetch("/api/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: value, kind: summarizeKind }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        summary?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.summary) {
+        throw new Error(data?.error || "总结失败");
+      }
+      setSummary(data.summary);
+    } catch (e) {
+      setSummary(null);
+      setSummarizeError(e instanceof Error ? e.message : "总结失败");
+    } finally {
+      setSummarizing(false);
+    }
+  }
 
   return (
     <div className={fill ? "flex min-h-0 flex-1 flex-col" : ""}>
@@ -243,7 +279,40 @@ export function MarkdownEditor({
         >
           预览
         </button>
+        <button
+          onClick={handleSummarize}
+          disabled={summarizing}
+          className={`rounded-md px-2 py-0.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            summarizing
+              ? "text-amber-400"
+              : "text-amber-400 hover:bg-zinc-800 hover:text-amber-300"
+          }`}
+        >
+          {summarizing ? "总结中…" : "AI 总结"}
+        </button>
       </div>
+
+      {summary && (
+        <div className="mb-2 shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-xs font-semibold text-amber-400">✨ AI 总结</p>
+            <button
+              onClick={() => setSummary(null)}
+              className="rounded px-1 text-xs text-zinc-500 transition-colors hover:text-zinc-200"
+            >
+              关闭
+            </button>
+          </div>
+          <div className="max-h-[40vh] overflow-y-auto">
+            <Markdown source={summary} />
+          </div>
+        </div>
+      )}
+      {summarizeError && (
+        <div className="mb-2 shrink-0 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-400">
+          {summarizeError}
+        </div>
+      )}
       {mode === "edit" ? (
         <textarea
           ref={taRef}
