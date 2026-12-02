@@ -7,6 +7,7 @@ import {
   movesByPartEquip,
   listAllMoves,
   rankMovesByFreq,
+  groupSameSets,
   EQUIPMENT_GROUP_KEYS,
   PARTS,
   type PartKey,
@@ -84,6 +85,9 @@ export default function TrainingLog() {
   /** 动作使用统计：历史训练里出现在多少天（服务端）+ 本机点「加动作」的次数（localStorage） */
   const [historyDays, setHistoryDays] = useState<Record<string, number>>({});
   const [addCounts, setAddCounts] = useState<Record<string, number>>({});
+
+  /** 哪些「完全一样的连续组」被展开了；默认收起，只显示 ×N 的缩略行 */
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const [restSec, setRestSec] = useState(90);
   /** 做完一组是否自动起休息倒计时；默认关 —— 补录时不该被打扰 */
@@ -410,6 +414,93 @@ export default function TrainingLog() {
     }).catch(() => {});
   }
 
+  /** 单组行：折叠时只显示上面那行 ×N，展开后才逐组编辑 */
+  const renderSetRow = (r: SetRow, i: number, name: string) => (
+    <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
+      <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
+        <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
+        <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
+        <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
+        <span className="text-[11px] tabular-nums text-zinc-600">{r.done_at || "—"}</span>
+        <span className="flex items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={() => finishSet(r)}
+            title="做完这组"
+            className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+              r.done_at
+                ? "text-emerald-500 hover:bg-emerald-500/10"
+                : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
+            }`}
+          >
+            做完
+          </button>
+          <button
+            type="button"
+            onClick={() => void removeSet(r.id)}
+            aria-label="删掉这一组"
+            className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
+          >
+            ×
+          </button>
+        </span>
+      </div>
+
+      {hint?.rowId === r.id && (
+        <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
+      )}
+
+      {rest && rest.rowId === r.id && (
+        <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
+          <div className="flex items-center gap-3">
+            <span
+              className={`text-xl font-bold tabular-nums ${
+                leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
+              }`}
+            >
+              {mmss(leftSec)}
+            </span>
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
+                style={{
+                  width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
+                }}
+              />
+            </div>
+            <span className="flex shrink-0 gap-1">
+              {REST_PRESETS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    chooseRest(s);
+                    setRest({
+                      rowId: r.id,
+                      name,
+                      endAt: Date.now() + s * 1000,
+                      total: s,
+                    });
+                  }}
+                  className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
+                >
+                  {s}s
+                </button>
+              ))}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRest(null)}
+              className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
+            >
+              跳过
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   if (!monday) return <div className="min-h-[100dvh] bg-zinc-950" />;
 
   const isThisWeek = monday === mondayOf(today);
@@ -596,93 +687,50 @@ export default function TrainingLog() {
                               <span />
                             </div>
 
-                            {glist.map((r, i) => (
-                              <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
-                                <div className="grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
-                                  <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
-                                  <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
-                                  <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
-                                  <span className="text-[11px] tabular-nums text-zinc-600">
-                                    {r.done_at || "—"}
-                                  </span>
-                                  <span className="flex items-center justify-end gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => finishSet(r)}
-                                      title="做完这组"
-                                      className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
-                                        r.done_at
-                                          ? "text-emerald-500 hover:bg-emerald-500/10"
-                                          : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
-                                      }`}
-                                    >
-                                      做完
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => void removeSet(r.id)}
-                                      aria-label="删掉这一组"
-                                      className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
+                            {groupSameSets(glist).map((g) => {
+                              const key = `${name}:${g.rows[0].id}`;
+                              const open = openGroups[key] === true;
+                              if (g.rows.length === 1) {
+                                return renderSetRow(g.rows[0], g.start, name);
+                              }
+                              return (
+                                <div key={key}>
+                                  {/* 完全一样的连续组收成一行：显示「1-4 / 重量 / 次数 / ×4 组」，点开才逐组编辑 */}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenGroups((prev) => ({ ...prev, [key]: !open }))
+                                    }
+                                    title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
+                                    className="grid w-full grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60"
+                                  >
+                                    <span className="text-[11px] tabular-nums text-zinc-500">
+                                      {g.start + 1}-{g.start + g.rows.length}
+                                    </span>
+                                    <span className="truncate text-sm tabular-nums text-zinc-200">
+                                      {g.weight || "—"}
+                                    </span>
+                                    <span className="truncate text-sm tabular-nums text-zinc-200">
+                                      {g.reps || "—"}
+                                    </span>
+                                    <span className="text-[11px] tabular-nums text-zinc-600">
+                                      {g.rows[g.rows.length - 1].done_at || "—"}
+                                    </span>
+                                    <span className="flex items-center justify-end gap-1.5">
+                                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
+                                        ×{g.rows.length}
+                                      </span>
+                                      <span className="text-[10px] text-zinc-500">
+                                        {open ? "收起" : "展开"}
+                                      </span>
+                                    </span>
+                                  </button>
+
+                                  {open &&
+                                    g.rows.map((r, k) => renderSetRow(r, g.start + k, name))}
                                 </div>
-
-                                {hint?.rowId === r.id && (
-                                  <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
-                                )}
-
-                                {rest && rest.rowId === r.id && (
-                                  <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
-                                    <div className="flex items-center gap-3">
-                                      <span
-                                        className={`text-xl font-bold tabular-nums ${
-                                          leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
-                                        }`}
-                                      >
-                                        {mmss(leftSec)}
-                                      </span>
-                                      <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                                        <div
-                                          className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
-                                          style={{
-                                            width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
-                                          }}
-                                        />
-                                      </div>
-                                      <span className="flex shrink-0 gap-1">
-                                        {REST_PRESETS.map((s) => (
-                                          <button
-                                            key={s}
-                                            type="button"
-                                            onClick={() => {
-                                              chooseRest(s);
-                                              setRest({
-                                                rowId: r.id,
-                                                name,
-                                                endAt: Date.now() + s * 1000,
-                                                total: s,
-                                              });
-                                            }}
-                                            className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
-                                          >
-                                            {s}s
-                                          </button>
-                                        ))}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setRest(null)}
-                                        className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
-                                      >
-                                        跳过
-                                      </button>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
+                              );
+                            })}
 
                             <button
                               type="button"

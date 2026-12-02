@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   generateFitnessPlan,
+  groupSameSets,
   listAllMoves,
   movesByPart,
   movesByPartEquip,
@@ -357,5 +358,45 @@ test("常用动作排序：练得多的在前，其次按热度；无统计时�
   assert.deepEqual(
     plain.slice(0, 5).map((m) => m.name),
     all.slice(0, 5).map((m) => m.name),
+  );
+});
+
+test("组折叠：连续的相同重量次数合成一组，不同/不相邻的不合并", () => {
+  const rows = [
+    { weight: "10", reps: "10" },
+    { weight: "10", reps: "10" },
+    { weight: "10", reps: "10" },
+    { weight: "5", reps: "10" },
+    { weight: "5", reps: "10" },
+    { weight: "10", reps: "10" }, // 和前面 10kg 不相邻，单独一组
+  ];
+  const groups = groupSameSets(rows);
+  assert.deepEqual(
+    groups.map((g) => ({ weight: g.weight, reps: g.reps, count: g.rows.length, start: g.start })),
+    [
+      { weight: "10", reps: "10", count: 3, start: 0 },
+      { weight: "5", reps: "10", count: 2, start: 3 },
+      { weight: "10", reps: "10", count: 1, start: 5 },
+    ],
+  );
+});
+
+test("组折叠：重量或次数不同不合并，空组也不粘在一起", () => {
+  const rows = [
+    { weight: "10", reps: "10" },
+    { weight: "10", reps: "12" },
+    { weight: "10", reps: "12" },
+    { weight: "", reps: "" },
+    { weight: "", reps: "" },
+  ];
+  const groups = groupSameSets(rows);
+  assert.deepEqual(
+    groups.map((g) => [g.weight, g.reps, g.rows.length]),
+    [
+      ["10", "10", 1],
+      ["10", "12", 2],
+      ["", "", 1],
+      ["", "", 1],
+    ],
   );
 });

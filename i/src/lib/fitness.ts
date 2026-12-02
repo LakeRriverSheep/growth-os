@@ -1049,6 +1049,33 @@ export function rankMovesByFreq<T extends { name: string; popularity: number }>(
   );
 }
 
+/** 连续的「重量 + 次数」完全相同的组，合成一组用于折叠显示。
+ *  返回的 start 是这组第一行在原数组里的下标，便于显示 1-4 / 5-11 这样的组号。 */
+export type IdenticalSetGroup<T> = {
+  weight: string;
+  reps: string;
+  rows: T[];
+  start: number;
+};
+
+export function groupSameSets<T extends { weight: string; reps: string }>(
+  rows: T[],
+): IdenticalSetGroup<T>[] {
+  const out: IdenticalSetGroup<T>[] = [];
+  rows.forEach((r, i) => {
+    const prev = out[out.length - 1];
+    // 空重量 + 空次数不算「完全一样」，不然一堆没填的组会粘在一起
+    const same =
+      !!prev &&
+      prev.weight === r.weight &&
+      prev.reps === r.reps &&
+      (r.weight !== "" || r.reps !== "");
+    if (same) prev.rows.push(r);
+    else out.push({ weight: r.weight, reps: r.reps, rows: [r], start: i });
+  });
+  return out;
+}
+
 export function movesByEquipment(): Record<string, Move[]> {
   return LIB;
 }
