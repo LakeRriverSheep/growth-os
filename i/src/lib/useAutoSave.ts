@@ -19,6 +19,7 @@ export function useAutoSave({
   content,
   draftKey,
   onRestore,
+  onSaved,
   delay = 400,
 }: {
   date: string;
@@ -26,6 +27,8 @@ export function useAutoSave({
   content: string;
   draftKey: string;
   onRestore?: (draft: string) => void;
+  /** 保存成功后把最新内容同步给父组件，切 tab 回来时 initial 不会还是旧值 */
+  onSaved?: (content: string) => void;
   delay?: number;
 }) {
   const [status, setStatus] = useState<SaveStatus>("idle");
@@ -41,6 +44,8 @@ export function useAutoSave({
   const mountedRef = useRef(true);
   const onRestoreRef = useRef(onRestore);
   onRestoreRef.current = onRestore;
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
 
   const writeDraft = useCallback(() => {
     try {
@@ -69,6 +74,7 @@ export function useAutoSave({
       });
       if (!res.ok) throw new Error("save failed");
       savedRef.current = val;
+      onSavedRef.current?.(val);
       if (contentRef.current === val) {
         try {
           localStorage.removeItem(draftKey);

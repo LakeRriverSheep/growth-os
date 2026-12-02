@@ -35,6 +35,22 @@ export default function EntryDayView({ date }: { date: string }) {
   const contentFor = (type: EntryType): string =>
     entries.find((e) => e.type === type)?.content ?? "";
 
+  /** 保存成功后同步内存里的 entries：切 tab 再回来时 initial 不会还是旧内容 */
+  const rememberEntry = (type: EntryType, content: string) => {
+    setEntries((prev) => {
+      const idx = prev.findIndex((e) => e.type === type);
+      if (idx >= 0) {
+        const next = prev.slice();
+        next[idx] = { ...next[idx], content, updated_at: "" };
+        return next;
+      }
+      return [
+        ...prev,
+        { id: 0, date, type, content, updated_at: "" } satisfies DailyEntry,
+      ];
+    });
+  };
+
   return (
     <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-4 sm:px-6">
       {/* tab 切换 */}
@@ -61,16 +77,35 @@ export default function EntryDayView({ date }: { date: string }) {
       {loading ? (
         <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
       ) : active === "reflect" ? (
-        <ReflectEditor key={`${date}:reflect`} date={date} initial={contentFor("reflect")} />
+        <ReflectEditor
+          key={`${date}:reflect`}
+          date={date}
+          initial={contentFor("reflect")}
+          onSaved={(content) => rememberEntry("reflect", content)}
+        />
       ) : (
-        <FreeEditor key={`${date}:${active}`} date={date} type={active} initial={contentFor(active)} />
+        <FreeEditor
+          key={`${date}:${active}`}
+          date={date}
+          type={active}
+          initial={contentFor(active)}
+          onSaved={(content) => rememberEntry(active, content)}
+        />
       )}
     </main>
   );
 }
 
 // 反思：可增删问题模板，逐条回答 + 自由填写区，自动保存整块内容
-function ReflectEditor({ date, initial }: { date: string; initial: string }) {
+function ReflectEditor({
+  date,
+  initial,
+  onSaved,
+}: {
+  date: string;
+  initial: string;
+  onSaved: (content: string) => void;
+}) {
   const [questions, setQuestions] = useState<ReflectQuestion[]>(REFLECT_QUESTIONS);
   const [answers, setAnswers] = useState<Record<string, string>>(() => parseAnswers(initial));
 
@@ -96,6 +131,7 @@ function ReflectEditor({ date, initial }: { date: string; initial: string }) {
     content,
     draftKey: `i:entry:draft:${date}:reflect`,
     onRestore: (draft) => setAnswers(parseAnswers(draft)),
+    onSaved,
   });
 
   const setAnswer = (key: string, val: string) => {
@@ -257,10 +293,12 @@ function FreeEditor({
   date,
   type,
   initial,
+  onSaved,
 }: {
   date: string;
   type: EntryType;
   initial: string;
+  onSaved: (content: string) => void;
 }) {
   const [content, setContent] = useState(initial);
   const { status, flush } = useAutoSave({
@@ -269,6 +307,7 @@ function FreeEditor({
     content,
     draftKey: `i:entry:draft:${date}:${type}`,
     onRestore: setContent,
+    onSaved,
   });
 
   return (
