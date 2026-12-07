@@ -5,10 +5,12 @@ import assert from "node:assert/strict";
 import {
   generateFitnessPlan,
   groupSameSets,
+  isCardioMove,
   listAllMoves,
   movesByPart,
   movesByPartEquip,
   rankMovesByFreq,
+  PARTS,
   type FitnessInput,
 } from "../src/lib/fitness.ts";
 
@@ -399,4 +401,34 @@ test("组折叠：重量或次数不同不合并，空组也不粘在一起", ()
       ["", "", 1],
     ],
   );
+});
+
+test("有氧：独立部位、按器械筛选，且有氧动作能被识别", () => {
+  assert.ok(PARTS.includes("有氧"));
+  const cardio = movesByPart()["有氧"];
+  assert.ok(cardio.length >= 10, `有氧动作只有 ${cardio.length} 个`);
+  assert.ok(cardio.every((m) => m.part === "有氧"));
+  assert.ok(isCardioMove("跑步机（爬坡快走）"));
+  assert.ok(isCardioMove("跳绳"));
+  assert.equal(isCardioMove("高位下拉"), false);
+
+  const machines = movesByPartEquip("有氧", "有氧");
+  assert.ok(machines.some((m) => m.name.includes("跑步机")));
+  assert.ok(machines.every((m) => m.equipment === "有氧器械"));
+});
+
+test("背部动作更细：高位下拉有反手/窄距/对握/单臂等版本", () => {
+  const back = movesByPart()["背"].map((m) => m.name);
+  for (const name of [
+    "高位下拉",
+    "反手高位下拉",
+    "窄距高位下拉（V 把）",
+    "中距离对握高位下拉",
+    "单臂高位下拉",
+    "潘德利划船",
+    "反手坐姿划船",
+    "引体向上（窄握）",
+  ]) {
+    assert.ok(back.includes(name), `背部缺少 ${name}`);
+  }
 });

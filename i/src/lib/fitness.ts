@@ -93,31 +93,32 @@ export type FitnessPlan = {
 // pattern: 蹲 / 推 / 拉 / 髋 / 核心
 export type Move = {
   name: string;
-  pattern: "蹲" | "推" | "拉" | "髋" | "核心";
+  pattern: "蹲" | "推" | "拉" | "髋" | "核心" | "有氧";
   muscle: string;
   compound: boolean;
   cue: string;
   popularity: number;
   difficulty: "初级" | "中级" | "高级";
-  /** 部位归类（用于「部位 → 动作」两级选择）：胸/肩/背/腿/腹/手臂/核心 */
+  /** 部位归类（用于「部位 → 动作」两级选择）：胸/肩/背/腿/腹/手臂/核心/有氧 */
   part?: PartKey;
   /** 器械类别（listAllMoves 时自动从 LIB 的 key 填充）：杠铃/哑铃/龙门架/… */
   equipment?: string;
 };
 
-export type PartKey = "胸" | "肩" | "背" | "腿" | "腹" | "手臂" | "核心";
+export type PartKey = "胸" | "肩" | "背" | "腿" | "腹" | "手臂" | "核心" | "有氧";
 
-export const PARTS: PartKey[] = ["胸", "肩", "背", "腿", "腹", "手臂", "核心"];
+export const PARTS: PartKey[] = ["胸", "肩", "背", "腿", "腹", "手臂", "核心", "有氧"];
 
 // 器械大类（用户视角的粗分类），每个大类下挂 LIB 的器械 key
-// 无器械 = 徒手 + 单双杠（自重）；器械 = 龙门架 + 史密斯机 + 坐姿器械
-export type EquipmentGroupKey = "无器械" | "杠铃" | "哑铃" | "弹力带" | "器械";
+// 无器械 = 徒手 + 单双杠（自重）；器械 = 龙门架 + 史密斯机 + 坐姿器械；有氧 = 跑步机等
+export type EquipmentGroupKey = "无器械" | "杠铃" | "哑铃" | "弹力带" | "有氧" | "器械";
 
 export const EQUIPMENT_GROUPS: Record<EquipmentGroupKey, string[]> = {
   无器械: ["徒手", "单双杠"],
   杠铃: ["杠铃"],
   哑铃: ["哑铃"],
   弹力带: ["弹力带"],
+  有氧: ["有氧器械"],
   器械: ["龙门架", "史密斯机", "坐姿器械"],
 };
 
@@ -126,6 +127,7 @@ export const EQUIPMENT_GROUP_KEYS: EquipmentGroupKey[] = [
   "杠铃",
   "哑铃",
   "弹力带",
+  "有氧",
   "器械",
 ];
 
@@ -159,6 +161,7 @@ const LIB: Record<string, Move[]> = {
     { name: "杠铃窄距卧推", pattern: "推", muscle: "胸内侧 · 三头", compound: true, cue: "握距比肩略窄，肘贴身体两侧", popularity: 6, difficulty: "中级" },
     // 背
     { name: "杠铃划船", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "躯干前倾 45°，肘贴身体向后拉", popularity: 9, difficulty: "中级" },
+    { name: "潘德利划船", pattern: "拉", muscle: "背阔厚度", compound: true, cue: "杠铃一端固定，俯身单侧拉，背不左右晃", popularity: 8, difficulty: "中级" },
     { name: "杠铃罗马尼亚硬拉", pattern: "髋", muscle: "腘绳 · 臀 · 下背", compound: true, cue: "杆贴小腿滑，感受大腿后侧拉伸", popularity: 9, difficulty: "中级" },
     { name: "硬拉", pattern: "髋", muscle: "后链整体", compound: true, cue: "髋铰链发力，全程腰背挺直", popularity: 10, difficulty: "高级" },
     // 腿
@@ -166,6 +169,7 @@ const LIB: Record<string, Move[]> = {
     { name: "杠铃前蹲", pattern: "蹲", muscle: "股四头 · 核心", compound: true, cue: "肘抬高，杆贴锁骨前侧", popularity: 6, difficulty: "高级" },
     // 肩
     { name: "杠铃站姿肩推", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "收紧核心不后仰，杆过头顶", popularity: 8, difficulty: "中级" },
+    { name: "杠铃坐姿肩推", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "靠背调直，杆下放到下巴附近，推起不锁肘", popularity: 7, difficulty: "中级" },
     { name: "杠铃耸肩", pattern: "拉", muscle: "斜方", compound: false, cue: "直上直下，不绕圈", popularity: 4, difficulty: "初级" },
   ],
   "哑铃": [
@@ -227,9 +231,14 @@ const LIB: Record<string, Move[]> = {
     { name: "器械夹胸（Pec Deck）", pattern: "推", muscle: "胸", compound: false, cue: "手柄与肩平，回放时肩胛打开，顶峰挤压 2 秒", popularity: 8, difficulty: "初级" },
     { name: "器械坐姿推肩", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "背贴靠垫，把手与肩同高，推起不耸肩", popularity: 9, difficulty: "初级" },
     { name: "器械侧平举", pattern: "推", muscle: "中束", compound: false, cue: "肘微屈，抬到与肩平，控制下放", popularity: 6, difficulty: "初级" },
-    { name: "高位下拉", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "拉到锁骨，回放控制 2 秒", popularity: 9, difficulty: "初级" },
-    { name: "高位下拉（窄握 V 把）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "窄握 + V 把，肘贴身体，重点刺激下缘", popularity: 7, difficulty: "初级" },
+    { name: "高位下拉", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "宽握约 1.5 倍肩宽，拉到锁骨，肘向下向后", popularity: 9, difficulty: "初级" },
+    { name: "反手高位下拉", pattern: "拉", muscle: "背阔下部", compound: true, cue: "反手与肩同宽，半握，肘贴身体向下拉，别耸肩", popularity: 8, difficulty: "初级" },
+    { name: "窄距高位下拉（V 把）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "V 把窄握，肘贴身体，重点刺激背阔下缘", popularity: 8, difficulty: "初级" },
+    { name: "中距离对握高位下拉", pattern: "拉", muscle: "背阔中部", compound: true, cue: "对握比肩略宽，拉向上胸，顶峰停 1 秒", popularity: 7, difficulty: "初级" },
+    { name: "单臂高位下拉", pattern: "拉", muscle: "背阔单侧", compound: true, cue: "单侧完成，躯干不歪，感受单侧背阔收缩", popularity: 6, difficulty: "中级" },
     { name: "坐姿划船", pattern: "拉", muscle: "背 · 后束", compound: true, cue: "挺胸不弓腰，拉到小腹", popularity: 8, difficulty: "初级" },
+    { name: "反手坐姿划船", pattern: "拉", muscle: "背阔下部", compound: true, cue: "反手握把，肘贴身体拉向小腹，别用二头借力", popularity: 6, difficulty: "初级" },
+    { name: "器械反向飞鸟", pattern: "拉", muscle: "后束 · 上背", compound: false, cue: "手臂微屈，向两侧打开，肩胛收紧", popularity: 7, difficulty: "初级" },
     { name: "T 杠划船", pattern: "拉", muscle: "背阔厚度", compound: true, cue: "俯身贴胸口拉，可加重，比杠铃划船更孤立", popularity: 8, difficulty: "中级" },
     { name: "腿举", pattern: "蹲", muscle: "股四头 · 臀", compound: true, cue: "膝盖不锁死，脚放平台中高位", popularity: 7, difficulty: "初级" },
     { name: "腿屈伸", pattern: "蹲", muscle: "股四头", compound: false, cue: "顶峰收缩 1 秒，慢放", popularity: 5, difficulty: "初级" },
@@ -250,6 +259,7 @@ const LIB: Record<string, Move[]> = {
   "单双杠": [
     { name: "引体向上（宽握）", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "全程不用惯性，下巴过杠", popularity: 10, difficulty: "高级" },
     { name: "引体向上（反握）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "反握大幅提升背阔下部参与度", popularity: 7, difficulty: "高级" },
+    { name: "引体向上（窄握）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "窄握对握，肘向下拉，幅度做满", popularity: 7, difficulty: "高级" },
     { name: "引体向上（对握）", pattern: "拉", muscle: "背阔中部", compound: true, cue: "掌心相对握姿，幅度更大", popularity: 6, difficulty: "高级" },
     { name: "引体向上（弹力带辅助）", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "带绕单杠脚踩，新手起步动作", popularity: 8, difficulty: "初级" },
     { name: "双杠臂屈伸（胸）", pattern: "推", muscle: "下胸 · 三头", compound: true, cue: "身体前倾 15-20°，下沉至肘 90°", popularity: 9, difficulty: "中级" },
@@ -279,6 +289,21 @@ const LIB: Record<string, Move[]> = {
     { name: "V 字坐姿", pattern: "核心", muscle: "腹直肌 · 下腹", compound: false, cue: "坐姿抬腿抬上身呈 V 字", popularity: 5, difficulty: "中级" },
     { name: "俄罗斯转体", pattern: "核心", muscle: "核心侧面", part: "腹", compound: false, cue: "坐姿屈膝，左右转体触地", popularity: 6, difficulty: "初级" },
     { name: "健腹轮", pattern: "核心", muscle: "核心 · 前锯", part: "腹", compound: true, cue: "膝跪地，前滚至身体接近水平再收回", popularity: 7, difficulty: "高级" },
+    // 有氧（自重/居家）
+    { name: "户外快走", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "能说话但微喘，30-45 分钟；坡度或速度保持稳定", popularity: 7, difficulty: "初级" },
+    { name: "户外慢跑", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "鼻吸口呼，心率 130-150，30 分钟起", popularity: 8, difficulty: "初级" },
+    { name: "跳绳", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "前脚掌落地，手腕摇绳；1 分钟一组，做 10-15 组", popularity: 8, difficulty: "初级" },
+    { name: "开合跳", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "落地屈膝缓冲，保持节奏；30 秒-1 分钟一组", popularity: 6, difficulty: "初级" },
+    { name: "高抬腿", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "膝盖抬到髋高，前脚掌落地，别后仰", popularity: 6, difficulty: "初级" },
+    { name: "波比跳", pattern: "有氧", muscle: "有氧 · 全身", part: "有氧", compound: true, cue: "下蹲撑地-后跳-俯卧撑-收腿起跳，8-12 次一组", popularity: 7, difficulty: "中级" },
+  ],
+  "有氧器械": [
+    { name: "跑步机（爬坡快走）", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "坡度 8-12，速度 5-6km/h，30-45 分钟，能说话但微喘", popularity: 9, difficulty: "初级" },
+    { name: "跑步机（间歇跑）", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "1 分钟快跑 + 2 分钟慢走，循环 8-10 组", popularity: 8, difficulty: "中级" },
+    { name: "椭圆机", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "阻力 8-10，保持心率 130-150，30 分钟", popularity: 8, difficulty: "初级" },
+    { name: "动感单车", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "坐姿骑行 30-45 分钟，阻力中等，别塌腰", popularity: 8, difficulty: "初级" },
+    { name: "划船机", pattern: "有氧", muscle: "有氧 · 全身", part: "有氧", compound: true, cue: "腿-髋-手臂顺序发力，20 分钟匀速或 500m 间歇", popularity: 8, difficulty: "中级" },
+    { name: "爬楼机", pattern: "有氧", muscle: "有氧 · 心肺", part: "有氧", compound: false, cue: "步频稳定，别扶把手借力，20-30 分钟", popularity: 7, difficulty: "中级" },
   ],
 };
 
@@ -290,11 +315,13 @@ const START_KG: Record<string, number> = {
   "杠铃下斜卧推": 0.3,
   "杠铃窄距卧推": 0.3,
   "杠铃划船": 0.35,
+  "潘德利划船": 0.35,
   "杠铃罗马尼亚硬拉": 0.6,
   "硬拉": 0.8,
   "杠铃深蹲": 0.5,
   "杠铃前蹲": 0.4,
   "杠铃站姿肩推": 0.25,
+  "杠铃坐姿肩推": 0.25,
   "杠铃耸肩": 0.5,
 
   "哑铃平板卧推": 0.15,
@@ -342,6 +369,12 @@ const START_KG: Record<string, number> = {
   "器械侧平举": 0.05,
   "高位下拉": 0.4,
   "高位下拉（窄握 V 把）": 0.35,
+  "宽距高位下拉": 0.4,
+  "反手高位下拉": 0.35,
+  "窄距高位下拉（V 把）": 0.35,
+  "中距离对握高位下拉": 0.35,
+  "单臂高位下拉": 0.2,
+  "反手坐姿划船": 0.3,
   "坐姿划船": 0.35,
   "T 杠划船": 0.4,
   "腿举": 1.0,
@@ -378,6 +411,7 @@ const PART_MUSCLES: Record<string, string[]> = {
   "手臂": ["二头", "三头", "前臂"],
   臀: ["臀", "腘绳"],
   "核心": ["核心", "腹直肌", "下腹"],
+  有氧: ["有氧", "心肺"],
 };
 
 function findMove(name: string): Move | undefined {
@@ -1006,6 +1040,7 @@ export function generateFitnessPlan(f: FitnessInput): FitnessPlan {
 
 // 周一胸日专属动作的起重量计算（按动作名查 START_KG，其他按 Move 走不通）
 function startWeightByName(name: string, kg: number, gender: string, exp: string): string {
+  if (isCardioMove(name)) return "按时间（分钟）";
   const coef = START_KG[name];
   if (!coef) {
     // 自重类（双杠臂屈伸、夹胸器坐姿）：按 RPE 给个起点提示
@@ -1049,6 +1084,18 @@ export function rankMovesByFreq<T extends { name: string; popularity: number }>(
   );
 }
 
+const CARDIO_NAMES = new Set(
+  Object.values(LIB)
+    .flat()
+    .filter((m) => m.part === "有氧")
+    .map((m) => m.name),
+);
+
+/** 这个动作是不是有氧：有氧只按时长记，不按重量×次数算容量 */
+export function isCardioMove(name: string): boolean {
+  return CARDIO_NAMES.has(name);
+}
+
 /** 连续的「重量 + 次数」完全相同的组，合成一组用于折叠显示。
  *  返回的 start 是这组第一行在原数组里的下标，便于显示 1-4 / 5-11 这样的组号。 */
 export type IdenticalSetGroup<T> = {
@@ -1090,6 +1137,7 @@ export function movesByPart(): Record<PartKey, Move[]> {
     腹: [],
     手臂: [],
     核心: [],
+    有氧: [],
   };
   for (const m of listAllMoves()) {
     const part = m.part ?? inferPart(m.name, m.muscle);

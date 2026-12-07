@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
-  listAllMoves,
+  isCardioMove,
   rankMovesByFreq,
   groupSameSets,
   EQUIPMENT_GROUP_KEYS,
@@ -415,91 +415,100 @@ export default function TrainingLog() {
   }
 
   /** 单组行：折叠时只显示上面那行 ×N，展开后才逐组编辑 */
-  const renderSetRow = (r: SetRow, i: number, name: string) => (
-    <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
-      <div className="grid grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40">
-        <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
-        <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
-        <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />
-        <span className="text-[11px] tabular-nums text-zinc-600">{r.done_at || "—"}</span>
-        <span className="flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={() => finishSet(r)}
-            title="做完这组"
-            className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
-              r.done_at
-                ? "text-emerald-500 hover:bg-emerald-500/10"
-                : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
-            }`}
-          >
-            做完
-          </button>
-          <button
-            type="button"
-            onClick={() => void removeSet(r.id)}
-            aria-label="删掉这一组"
-            className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
-          >
-            ×
-          </button>
-        </span>
-      </div>
-
-      {hint?.rowId === r.id && (
-        <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
-      )}
-
-      {rest && rest.rowId === r.id && (
-        <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
-          <div className="flex items-center gap-3">
-            <span
-              className={`text-xl font-bold tabular-nums ${
-                leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
-              }`}
-            >
-              {mmss(leftSec)}
-            </span>
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
-                style={{
-                  width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
-                }}
-              />
-            </div>
-            <span className="flex shrink-0 gap-1">
-              {REST_PRESETS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => {
-                    chooseRest(s);
-                    setRest({
-                      rowId: r.id,
-                      name,
-                      endAt: Date.now() + s * 1000,
-                      total: s,
-                    });
-                  }}
-                  className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
-                >
-                  {s}s
-                </button>
-              ))}
-            </span>
+  const renderSetRow = (r: SetRow, i: number, name: string) => {
+    const cardio = isCardioMove(name);
+    return (
+      <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
+        <div
+          className={`grid items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40 ${
+            cardio
+              ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
+              : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
+          }`}
+        >
+          <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
+          <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
+          {!cardio && <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />}
+          <span className="text-[11px] tabular-nums text-zinc-600">{r.done_at || "—"}</span>
+          <span className="flex items-center justify-end gap-1">
             <button
               type="button"
-              onClick={() => setRest(null)}
-              className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
+              onClick={() => finishSet(r)}
+              title="做完这组"
+              className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+                r.done_at
+                  ? "text-emerald-500 hover:bg-emerald-500/10"
+                  : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
+              }`}
             >
-              跳过
+              做完
             </button>
-          </div>
+            <button
+              type="button"
+              onClick={() => void removeSet(r.id)}
+              aria-label="删掉这一组"
+              className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
+            >
+              ×
+            </button>
+          </span>
         </div>
-      )}
-    </div>
-  );
+
+        {hint?.rowId === r.id && (
+          <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
+        )}
+
+        {rest && rest.rowId === r.id && (
+          <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
+            <div className="flex items-center gap-3">
+              <span
+                className={`text-xl font-bold tabular-nums ${
+                  leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
+                }`}
+              >
+                {mmss(leftSec)}
+              </span>
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
+                  style={{
+                    width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+              <span className="flex shrink-0 gap-1">
+                {REST_PRESETS.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => {
+                      chooseRest(s);
+                      setRest({
+                        rowId: r.id,
+                        name,
+                        endAt: Date.now() + s * 1000,
+                        total: s,
+                      });
+                    }}
+                    className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
+                  >
+                    {s}s
+                  </button>
+                ))}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRest(null)}
+                className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
+              >
+                跳过
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   if (!monday) return <div className="min-h-[100dvh] bg-zinc-950" />;
 
@@ -555,7 +564,8 @@ export default function TrainingLog() {
                 />
               </button>
             </div>
-            <div className="hidden gap-1 sm:flex">
+            <div className="hidden items-center gap-1 border-l border-zinc-800 pl-2 sm:flex">
+              <span className="hidden text-[10px] text-zinc-600 xl:inline">休息</span>
               {REST_PRESETS.map((s) => (
                 <button
                   key={s}
@@ -658,10 +668,16 @@ export default function TrainingLog() {
                     <div className="min-h-0 flex-1 overflow-y-auto">
                       {groups.map(([name, glist]) => {
                         const vol = glist.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
+                        const cardio = isCardioMove(name);
                         return (
                           <div key={name} className="border-b border-zinc-800/60 last:border-b-0">
                             <div className="flex items-center gap-2 px-3 py-2">
                               <h2 className="min-w-0 truncate text-[15px] font-semibold">{name}</h2>
+                              {cardio && (
+                                <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-400">
+                                  有氧
+                                </span>
+                              )}
                               <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">
                                 {glist.length > 0 ? `${glist.length} 组` : "未开始"}
                                 {vol > 0 ? ` · ${Math.round(vol)}kg` : ""}
@@ -676,11 +692,17 @@ export default function TrainingLog() {
                               </button>
                             </div>
 
-                            {/* 列头 */}
-                            <div className="grid grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600">
+                            {/* 列头：有氧只记时长，不显示重量/次数 */}
+                            <div
+                              className={`grid items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600 ${
+                                cardio
+                                  ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
+                                  : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
+                              }`}
+                            >
                               <span>组</span>
-                              <span>重量kg</span>
-                              <span>次数</span>
+                              <span>{cardio ? "时长min" : "重量kg"}</span>
+                              {!cardio && <span>次数</span>}
                               <span>时间</span>
                               <span />
                             </div>
@@ -700,7 +722,11 @@ export default function TrainingLog() {
                                       setOpenGroups((prev) => ({ ...prev, [key]: !open }))
                                     }
                                     title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
-                                    className="grid w-full grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto] items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60"
+                                    className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60 ${
+                                      cardio
+                                        ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
+                                        : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
+                                    }`}
                                   >
                                     <span className="text-[11px] tabular-nums text-zinc-500">
                                       {g.start + 1}-{g.start + g.rows.length}
@@ -708,9 +734,11 @@ export default function TrainingLog() {
                                     <span className="truncate text-sm tabular-nums text-zinc-200">
                                       {g.weight || "—"}
                                     </span>
-                                    <span className="truncate text-sm tabular-nums text-zinc-200">
-                                      {g.reps || "—"}
-                                    </span>
+                                    {!cardio && (
+                                      <span className="truncate text-sm tabular-nums text-zinc-200">
+                                        {g.reps || "—"}
+                                      </span>
+                                    )}
                                     <span className="text-[11px] tabular-nums text-zinc-600">
                                       {g.rows[g.rows.length - 1].done_at || "—"}
                                     </span>
@@ -813,22 +841,9 @@ function AddExerciseMenu({
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
 
-  /** 全量动作：用来把「常用」的名字映射回动作对象（含部位/器械） */
-  const allMoves = useMemo(() => listAllMoves(), []);
-
-  /** 顶部「常用」快捷入口：按使用频率取前 5 个 */
-  const topMoves = useMemo(
-    () =>
-      rankMovesByFreq(
-        allMoves.filter((m) => (freq[m.name] ?? 0) > 0),
-        freq,
-      ).slice(0, 5),
-    [allMoves, freq],
-  );
-
   const moves = useMemo(() => {
     if (!part) return [];
-    // 常练的排前面，其次按业内热度；第一次用没有统计时就是原来的热度排序
+    // 常练的排前面，其次按业内热度；没有统计时就是原来的热度排序
     return rankMovesByFreq(movesByPartEquip(part, equip), freq);
   }, [part, equip, freq]);
 
@@ -876,51 +891,25 @@ function AddExerciseMenu({
             </div>
           )}
 
-          {/* 第二级：部位（顶部先给常用的快捷入口） */}
+          {/* 第二级：部位 */}
           {!part ? (
-            <>
-              {topMoves.length > 0 && (
-                <div className="mb-2">
-                  <p className="px-2 pb-1 text-[10px] font-medium tracking-wide text-zinc-500">
-                    常用动作
-                  </p>
-                  <ul>
-                    {topMoves.map((m) => (
-                      <li key={m.name}>
-                        <button
-                          type="button"
-                          onPointerDown={(e) => {
-                            e.preventDefault();
-                            pickMove(m.name);
-                          }}
-                          className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                        >
-                          {m.name}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="my-1 border-t border-zinc-800" />
-                </div>
-              )}
-              <ul>
-                {PARTS.map((p) => (
-                  <li key={p}>
-                    <button
-                      type="button"
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        setPart(p);
-                      }}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                    >
-                      <span>{p}</span>
-                      <span className="text-[11px] text-zinc-600">›</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
+            <ul>
+              {PARTS.map((p) => (
+                <li key={p}>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setPart(p);
+                    }}
+                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                  >
+                    <span>{p}</span>
+                    <span className="text-[11px] text-zinc-600">›</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           ) : (
             <>
               {/* 返回部位 */}
