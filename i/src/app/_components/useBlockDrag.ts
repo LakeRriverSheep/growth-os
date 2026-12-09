@@ -24,6 +24,8 @@ export type DragTip = {
 
 export type DropResult = {
   ev: PlanEvent;
+  /** 指针按下时所在的日期（源块的 occurrence 日期） */
+  fromDate: string;
   date: string;
   startMin: number;
   durMin: number;
@@ -211,6 +213,7 @@ export function useBlockDrag({ range, scroller, onDrop }: Opts) {
       if (target.date === origin.current.date && target.startMin === origin.current.startMin) return;
       dropRef.current({
         ev: prev.ev,
+        fromDate: origin.current.date,
         date: target.date,
         startMin: target.startMin,
         durMin: durMin.current,

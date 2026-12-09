@@ -20,6 +20,7 @@ import {
   pctTop,
   eventsForDate,
   snapDropStart,
+  splitSeriesAt,
   FULL_RANGE,
   type EventOverride,
   type PlanEvent,
@@ -538,4 +539,51 @@ test("buildDay 应用单日例外后，块的位置和内容都按例外走", ()
   assert.equal(block.start, "20:00");
   assert.equal(block.top, pctTop(20 * 60));
   assert.equal(block.height, pctHeight(20 * 60, 21 * 60));
+});
+
+// ── 每周重复：开始日 / 截止日 / 从某天起拆段 ────────────────────
+test("eventsForDate 尊重开始日：第一次出现之前的同星期几不显示", () => {
+  const ev: PlanEvent = { ...weeklyTue, date: "2026-12-01" };
+  assert.deepEqual(eventsForDate("2026-11-24", [ev]), []); // 开始前一周
+  assert.equal(eventsForDate("2026-12-01", [ev]).length, 1); // 第一次
+  assert.equal(eventsForDate("2026-12-08", [ev]).length, 1);
+});
+
+test("eventsForDate 尊重截止日：until 之后不再重复", () => {
+  const ev: PlanEvent = { ...weeklyTue, until: "2026-12-01" };
+  assert.equal(eventsForDate("2026-12-01", [ev]).length, 1);
+  assert.equal(eventsForDate("2026-12-08", [ev]).length, 0);
+  assert.equal(eventsForDate("2026-11-24", [ev]).length, 1); // 截止前照旧
+});
+
+test("splitSeriesAt：从某天起改，旧系列到前一天、新系列从当天开始", () => {
+  const s = splitSeriesAt({ date: "2026-09-15", weekly: true }, "2026-12-15", true);
+  assert.deepEqual(s, {
+    oldUntil: "2026-12-14",
+    newDate: "2026-12-15",
+    newWeekly: true,
+    newUntil: null,
+  });
+});
+
+test("splitSeriesAt：沿用原截止日；取消每周则不重复", () => {
+  const s = splitSeriesAt(
+    { date: "2026-09-15", until: "2027-01-31", weekly: true },
+    "2026-12-15",
+    true,
+  );
+  assert.equal(s?.newUntil, "2027-01-31");
+  const single = splitSeriesAt({ date: "2026-09-15", weekly: true }, "2026-12-15", false);
+  assert.equal(single?.newWeekly, false);
+  assert.equal(single?.newUntil, null);
+});
+
+test("splitSeriesAt：不是系列中间 / 星期几不匹配 / 超出截止 → 不拆", () => {
+  assert.equal(splitSeriesAt({ date: "2026-12-15", weekly: true }, "2026-12-15", true), null);
+  assert.equal(splitSeriesAt({ date: "2026-09-15", weekly: true }, "2026-12-16", true), null);
+  assert.equal(splitSeriesAt({ date: "2026-09-15", weekly: false }, "2026-12-15", true), null);
+  assert.equal(
+    splitSeriesAt({ date: "2026-09-15", until: "2026-12-01", weekly: true }, "2026-12-08", true),
+    null,
+  );
 });

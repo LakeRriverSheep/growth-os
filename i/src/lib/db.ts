@@ -91,6 +91,8 @@ const SCHEMA_MYSQL = `
     kind VARCHAR(32) NOT NULL DEFAULT 'life',
     note TEXT,
     weekly INT DEFAULT 0,
+    -- 每周重复的截止日（含）；空 = 一直重复。「从某天起改/删」用它将过去封住
+    until VARCHAR(32) NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_events_date (date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -264,6 +266,8 @@ const SCHEMA_SQLITE = `
     kind TEXT NOT NULL DEFAULT 'life',
     note TEXT DEFAULT '',
     weekly INTEGER DEFAULT 0,
+    -- 每周重复的截止日（含）；空 = 一直重复
+    until TEXT DEFAULT NULL,
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
@@ -370,6 +374,8 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE event_overrides ADD COLUMN title TEXT DEFAULT NULL",
   "ALTER TABLE event_overrides ADD COLUMN kind TEXT DEFAULT NULL",
   "ALTER TABLE event_overrides ADD COLUMN note TEXT DEFAULT NULL",
+  // 每周重复的截止日：让「从某天起改/删」可以只动未来、冻结过去
+  "ALTER TABLE events ADD COLUMN until TEXT DEFAULT NULL",
 ];
 
 // MySQL 幂等迁移：处理老表结构升级（CREATE TABLE IF NOT EXISTS 不会改已存在的表）
@@ -380,6 +386,8 @@ const MYSQL_MIGRATIONS: string[] = [
   "ALTER TABLE event_overrides ADD COLUMN title VARCHAR(255) NULL",
   "ALTER TABLE event_overrides ADD COLUMN kind VARCHAR(32) NULL",
   "ALTER TABLE event_overrides ADD COLUMN note TEXT NULL",
+  // 每周重复的截止日（空 = 一直重复）
+  "ALTER TABLE events ADD COLUMN until VARCHAR(32) NULL",
 ];
 
 // ---------------- SQLite → MySQL 方言自动转换 ----------------

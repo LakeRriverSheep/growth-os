@@ -303,21 +303,33 @@ export default function Planner() {
     [openNew],
   );
 
-  /** scopeDate 存在 = 只改这一天（写单日例外）；clearDate 存在 = 整条改时清掉这天的旧例外 */
-  async function handleSave(p: SheetPayload, scopeDate?: string, clearDate?: string) {
+  /** scope.day = 只改这一天；scope.from = 从这一天起改（拆分，过去完全不动） */
+  async function handleSave(p: SheetPayload, scope: { day?: string; from?: string } = {}) {
     const id = sheet?.mode === "edit" ? sheet.event.id : 0;
-    await fetch("/api/events", {
+    const res = await fetch("/api/events", {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(id ? { id, ...p, scopeDate, clearDate } : p),
+      body: JSON.stringify(
+        id ? { id, ...p, scopeDate: scope.day, fromDate: scope.from, today } : p,
+      ),
     });
+    if (!res.ok) {
+      const msg = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(msg?.error || "保存失败，请稍后重试");
+    }
     setVersion((v) => v + 1);
   }
 
-  /** date 存在 = 仅这一天隐藏（写单日例外）；缺省 = 删掉整条（含所有例外） */
-  async function handleDelete(id: number, date?: string) {
-    const q = date ? `?id=${id}&date=${date}` : `?id=${id}`;
-    await fetch(`/api/events${q}`, { method: "DELETE" });
+  /** date = 仅这一天隐藏；fromDate = 删这天及以后；都不带 = 整条删（weekly 已开始的只删未来） */
+  async function handleDelete(id: number, opts: { date?: string; fromDate?: string } = {}) {
+    const q = new URLSearchParams({ id: String(id), today });
+    if (opts.date) q.set("date", opts.date);
+    if (opts.fromDate) q.set("fromDate", opts.fromDate);
+    const res = await fetch(`/api/events?${q}`, { method: "DELETE" });
+    if (!res.ok) {
+      const msg = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(msg?.error || "删除失败，请稍后重试");
+    }
     setVersion((v) => v + 1);
   }
 
@@ -341,10 +353,64 @@ export default function Planner() {
     };
 
     if (r.mode === "move") {
+      // 每周重复：拖动只移动「这一天的 occurrence」。整条系列请用编辑弹窗的
+      // 「这天及以后」（那也不会动到过去），避免拖一下把历史一起改掉。
+      if (r.ev.weekly) {
+        let ok = false;
+        if (r.date === r.fromDate) {
+          // 同一天改时间：写这一天的单日例外
+          const res = await fetch("/api/events", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: r.ev.id,
+              date: r.ev.date,
+              start,
+              end,
+              title: r.ev.title,
+              kind: r.ev.kind,
+              note: r.ev.note,
+              weekly: true,
+              scopeDate: r.fromDate,
+              today,
+            }),
+          });
+          ok = res.ok;
+        } else {
+          // 换到另一天：藏掉原来这一天，再建一条单次日程
+          const del = await fetch(`/api/events?id=${r.ev.id}&date=${r.fromDate}`, {
+            method: "DELETE",
+          });
+          if (del.ok) {
+            const res = await fetch("/api/events", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                date: r.date,
+                start,
+                end,
+                title: r.ev.title,
+                kind: r.ev.kind,
+                note: r.ev.note,
+                weekly: false,
+              }),
+            });
+            ok = res.ok;
+          }
+        }
+        if (!ok) {
+          setToast({ text: "移动失败，稍后再试" });
+          return;
+        }
+        setVersion((v) => v + 1);
+        setToast({ text: `已移动 ${when}` });
+        return;
+      }
+
       const res = await fetch("/api/events", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: r.ev.id, ...body }),
+        body: JSON.stringify({ id: r.ev.id, ...body, today }),
       });
       if (!res.ok) {
         setToast({ text: "移动失败，稍后再试" });
@@ -358,7 +424,11 @@ export default function Planner() {
     const res = await fetch("/api/events", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        // 复制到截止日之后时不要沿用旧的 until，否则新系列一天都不显示
+        until: r.ev.until && r.date <= r.ev.until ? r.ev.until : undefined,
+      }),
     });
     const data = res.ok ? ((await res.json()) as { id?: number }) : null;
     if (!data) {
@@ -367,7 +437,7 @@ export default function Planner() {
     }
     setVersion((v) => v + 1);
     setToast({ text: `已复制到 ${when}`, undoId: data.id });
-  }, []);
+  }, [today]);
 
   const { tip, begin: beginDrag, consumeClick } = useBlockDrag({
     range: viewRange,
@@ -387,7 +457,7 @@ export default function Planner() {
 
   async function undoCopy(id: number) {
     setToast(null);
-    await fetch(`/api/events?id=${id}`, { method: "DELETE" });
+    await fetch(`/api/events?id=${id}&hard=1`, { method: "DELETE" });
     setVersion((v) => v + 1);
   }
 
@@ -666,6 +736,7 @@ export default function Planner() {
       {sheet && (
         <EventSheet
           state={sheet}
+          today={today}
           onClose={() => setSheet(null)}
           onSave={handleSave}
           onDelete={handleDelete}

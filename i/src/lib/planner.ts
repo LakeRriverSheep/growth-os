@@ -1,7 +1,7 @@
 // 日程规划的数据模型 + 时间轴布局算法（纯函数，可单测）
 // 时间轴范围：05:00 – 23:00，共 1080 分钟
 
-import { fromMin, toMin, weekdayCn } from "./date.ts";
+import { addDays, fromMin, toMin, weekdayCn } from "./date.ts";
 
 export type EventKind = "class" | "train" | "study" | "life";
 
@@ -71,6 +71,9 @@ export type PlanEvent = {
   kind: EventKind;
   note: string;
   weekly: boolean;
+  /** 每周重复的截止日（含，YYYY-MM-DD）；空 = 一直重复。
+   *  「从某天起改/删」会把过去那一段的截止日定住，未来那一半另起一条，避免改写历史。 */
+  until?: string;
 };
 
 // ── 时间轴 ──────────────────────────────────────────────────
@@ -282,7 +285,14 @@ export function eventsForDate(
   const ov = new Map<number, EventOverride>();
   for (const o of overrides) if (o.date === date) ov.set(o.event_id, o);
   return events
-    .filter((e) => (e.weekly ? weekdayCn(e.date) === wd : e.date === date))
+    .filter((e) => {
+      if (!e.weekly) return e.date === date;
+      if (weekdayCn(e.date) !== wd) return false;
+      // 每周重复只从「第一次出现」那天起、到「截止日」为止，不往前/往后无限铺
+      if (date < e.date) return false;
+      if (e.until && date > e.until) return false;
+      return true;
+    })
     .filter((e) => ov.get(e.id)?.action !== "hide")
     .map((e) => {
       const o = ov.get(e.id);
@@ -298,6 +308,38 @@ export function eventsForDate(
       }
       return { ...e, ...patch };
     });
+}
+
+/** 「从这一天起」修改/删除每周重复日程时的拆段规则：
+ *  旧系列保留到 fromDate 前一天（过去不动），新系列从 fromDate 开始。
+ *  返回 null 表示不需要拆（fromDate 不在系列中间、或不是同一个星期几、或已超出截止日）。 */
+export type SeriesSplit = {
+  /** 旧系列新的截止日（含） */
+  oldUntil: string;
+  /** 新系列的起始日 */
+  newDate: string;
+  /** 新系列是否仍每周重复 */
+  newWeekly: boolean;
+  /** 新系列截止日（沿用旧系列的截止日；非 weekly 为 null） */
+  newUntil: string | null;
+};
+
+export function splitSeriesAt(
+  src: { date: string; until?: string; weekly: boolean },
+  fromDate: string,
+  nextWeekly: boolean,
+): SeriesSplit | null {
+  if (!src.weekly) return null;
+  if (fromDate <= src.date) return null;
+  if (weekdayCn(fromDate) !== weekdayCn(src.date)) return null;
+  const until = src.until || "";
+  if (until && fromDate > until) return null;
+  return {
+    oldUntil: addDays(fromDate, -1),
+    newDate: fromDate,
+    newWeekly: nextWeekly,
+    newUntil: nextWeekly ? until || null : null,
+  };
 }
 
 /** 课程 → 可视块（供日历渲染） */
