@@ -91,6 +91,13 @@ export type FitnessPlan = {
 // popularity: 1-10，10 = 业内最热门高效（Strong/Hevy/健身助手 Top 必选）
 // difficulty: 初级 / 中级 / 高级
 // pattern: 蹲 / 推 / 拉 / 髋 / 核心
+/** 负重语义：
+ *  - weight：普通负重，数字就是重量
+ *  - bodyweight：自重/徒手，数字是额外加重（空 = 纯自重）
+ *  - assisted：辅助器械，数字是辅助配重（越大越省力，不算训练容量）
+ *  - cardio：有氧，数字是时长（分钟） */
+export type LoadKind = "weight" | "bodyweight" | "assisted" | "cardio";
+
 export type Move = {
   name: string;
   pattern: "蹲" | "推" | "拉" | "髋" | "核心" | "有氧";
@@ -103,6 +110,8 @@ export type Move = {
   part?: PartKey;
   /** 器械类别（listAllMoves 时自动从 LIB 的 key 填充）：杠铃/哑铃/龙门架/… */
   equipment?: string;
+  /** 负重语义；不填则按器械/部位推断（见 loadKindOf） */
+  load?: LoadKind;
 };
 
 export type PartKey = "胸" | "肩" | "背" | "腿" | "腹" | "手臂" | "核心" | "有氧";
@@ -236,6 +245,9 @@ const LIB: Record<string, Move[]> = {
     { name: "窄距高位下拉（V 把）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "V 把窄握，肘贴身体，重点刺激背阔下缘", popularity: 8, difficulty: "初级" },
     { name: "中距离对握高位下拉", pattern: "拉", muscle: "背阔中部", compound: true, cue: "对握比肩略宽，拉向上胸，顶峰停 1 秒", popularity: 7, difficulty: "初级" },
     { name: "单臂高位下拉", pattern: "拉", muscle: "背阔单侧", compound: true, cue: "单侧完成，躯干不歪，感受单侧背阔收缩", popularity: 6, difficulty: "中级" },
+    // 辅助器械：数字是「辅助配重」，不是负重（配重越大越省力）
+    { name: "辅助引体向上（器械）", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "配重越大越省力；选能标准完成 8-12 次的档位，别靠惯性", popularity: 8, difficulty: "初级", load: "assisted" },
+    { name: "辅助双杠臂屈伸（器械）", pattern: "推", muscle: "下胸 · 三头", compound: true, cue: "辅助配重下沉到肘 90°，撑起时不耸肩", popularity: 7, difficulty: "初级", load: "assisted" },
     { name: "坐姿划船", pattern: "拉", muscle: "背 · 后束", compound: true, cue: "挺胸不弓腰，拉到小腹", popularity: 8, difficulty: "初级" },
     { name: "反手坐姿划船", pattern: "拉", muscle: "背阔下部", compound: true, cue: "反手握把，肘贴身体拉向小腹，别用二头借力", popularity: 6, difficulty: "初级" },
     { name: "器械反向飞鸟", pattern: "拉", muscle: "后束 · 上背", compound: false, cue: "手臂微屈，向两侧打开，肩胛收紧", popularity: 7, difficulty: "初级" },
@@ -438,6 +450,8 @@ function pick(poolMoves: Move[], pattern: Move["pattern"], n: number): Move[] {
 }
 
 function startWeight(name: string, kg: number, gender: string, exp: string): string {
+  // 辅助器械：数字是辅助配重，不是负重
+  if (isAssistedMove(name)) return "辅助配重从能标准做 8-12 次的档位选（kg 越大越省力）";
   // 自重类（含弹力带）起步——"平板卧推"不能被 "平板" 误命中，"上斜俯卧撑"是俯卧撑
   const isPushup = /俯卧撑/.test(name) && !/卧推|推举/.test(name);
   if (name.includes("引体") || isPushup || name.includes("悬垂") ||
@@ -1041,6 +1055,7 @@ export function generateFitnessPlan(f: FitnessInput): FitnessPlan {
 // 周一胸日专属动作的起重量计算（按动作名查 START_KG，其他按 Move 走不通）
 function startWeightByName(name: string, kg: number, gender: string, exp: string): string {
   if (isCardioMove(name)) return "按时间（分钟）";
+  if (isAssistedMove(name)) return "辅助配重从能标准做 8-12 次的档位选（kg 越大越省力）";
   const coef = START_KG[name];
   if (!coef) {
     // 自重类（双杠臂屈伸、夹胸器坐姿）：按 RPE 给个起点提示
@@ -1094,6 +1109,81 @@ const CARDIO_NAMES = new Set(
 /** 这个动作是不是有氧：有氧只按时长记，不按重量×次数算容量 */
 export function isCardioMove(name: string): boolean {
   return CARDIO_NAMES.has(name);
+}
+
+// ── 负重语义：普通负重 / 自重 / 辅助 / 有氧 ─────────────────────
+// 默认：徒手 + 单双杠 = 自重，有氧 = 时长，其余 = 负重；
+// 个别动作（辅助引体向上器械等）用 Move.load 显式标 assisted。
+function defaultLoad(m: Move, equip: string): LoadKind {
+  if (m.part === "有氧" || m.pattern === "有氧") return "cardio";
+  if (equip === "徒手" || equip === "单双杠") return "bodyweight";
+  return "weight";
+}
+
+const MOVE_INDEX = new Map<string, Move & { equipment: string; load: LoadKind }>();
+for (const [equip, list] of Object.entries(LIB)) {
+  for (const m of list) {
+    MOVE_INDEX.set(m.name, { ...m, equipment: equip, load: m.load ?? defaultLoad(m, equip) });
+  }
+}
+
+/** 这个动作的负重语义。动作库外的旧名字按关键词兜底。 */
+export function loadKindOf(name: string): LoadKind {
+  const m = MOVE_INDEX.get(name);
+  if (m) return m.load;
+  if (isCardioMove(name)) return "cardio";
+  if (/辅助.*(引体|双杠|臂屈伸)|助力.*(引体|双杠)/.test(name)) return "assisted";
+  if (
+    /引体|双杠臂屈伸|俯卧撑|平板支撑|悬垂|卷腹|徒手深蹲|弓步蹲|臀桥|山羊挺身|健腹轮|登山|死虫|鸟狗|俄罗斯转体|V\s*字坐姿|反向划船/.test(
+      name,
+    )
+  ) {
+    return "bodyweight";
+  }
+  return "weight";
+}
+
+export function isAssistedMove(name: string): boolean {
+  return loadKindOf(name) === "assisted";
+}
+
+/** 训练容量（kg）：辅助/有氧不算容量；自重只算额外加重的那部分 */
+export function setVolume(name: string, weight: string, reps: string): number {
+  const kind = loadKindOf(name);
+  if (kind === "assisted" || kind === "cardio") return 0;
+  const w = Number.parseFloat(weight);
+  const r = Number.parseFloat(reps);
+  if (!Number.isFinite(w) || !Number.isFinite(r) || w <= 0 || r <= 0) return 0;
+  return w * r;
+}
+
+/** 训练记录里「重量」列的表头文案 */
+export function weightFieldLabel(name: string): string {
+  switch (loadKindOf(name)) {
+    case "cardio":
+      return "时长min";
+    case "assisted":
+      return "辅助kg";
+    case "bodyweight":
+      return "加重kg";
+    default:
+      return "重量kg";
+  }
+}
+
+/** 折叠行里显示的重量文案：自重 / +加重 / 辅助 40 / 原样 */
+export function weightDisplay(name: string, weight: string): string {
+  const w = weight.trim();
+  switch (loadKindOf(name)) {
+    case "cardio":
+      return w || "—";
+    case "assisted":
+      return w ? `辅助 ${w}` : "—";
+    case "bodyweight":
+      return w && Number(w) > 0 ? `+${w}` : "自重";
+    default:
+      return w || "—";
+  }
 }
 
 /** 连续的「重量 + 次数」完全相同的组，合成一组用于折叠显示。

@@ -6,10 +6,15 @@ import {
   generateFitnessPlan,
   groupSameSets,
   isCardioMove,
+  isAssistedMove,
   listAllMoves,
+  loadKindOf,
   movesByPart,
   movesByPartEquip,
   rankMovesByFreq,
+  setVolume,
+  weightFieldLabel,
+  weightDisplay,
   PARTS,
   type FitnessInput,
 } from "../src/lib/fitness.ts";
@@ -430,5 +435,60 @@ test("背部动作更细：高位下拉有反手/窄距/对握/单臂等版本",
     "引体向上（窄握）",
   ]) {
     assert.ok(back.includes(name), `背部缺少 ${name}`);
+  }
+});
+
+// ── 负重语义：普通负重 / 自重 / 辅助 / 有氧 ─────────────────────
+test("负重语义：辅助器械的数字是辅助配重，不算负重", () => {
+  assert.equal(loadKindOf("辅助引体向上（器械）"), "assisted");
+  assert.equal(loadKindOf("辅助双杠臂屈伸（器械）"), "assisted");
+  assert.equal(loadKindOf("辅助引体向上"), "assisted"); // 动作库外按关键词兜底
+  assert.equal(isAssistedMove("辅助引体向上（器械）"), true);
+});
+
+test("负重语义：自重 / 普通负重 / 有氧分别识别", () => {
+  assert.equal(loadKindOf("引体向上（宽握）"), "bodyweight");
+  assert.equal(loadKindOf("双杠臂屈伸（胸）"), "bodyweight");
+  assert.equal(loadKindOf("俯卧撑"), "bodyweight");
+  assert.equal(loadKindOf("杠铃平板卧推"), "weight");
+  assert.equal(loadKindOf("坐姿划船"), "weight");
+  assert.equal(loadKindOf("跑步机（爬坡快走）"), "cardio");
+});
+
+test("容量：辅助 40kg × 10 次 = 0；自重只算额外加重", () => {
+  assert.equal(setVolume("辅助引体向上（器械）", "40", "10"), 0);
+  assert.equal(setVolume("引体向上（宽握）", "", "10"), 0);
+  assert.equal(setVolume("引体向上（宽握）", "10", "10"), 100);
+  assert.equal(setVolume("杠铃平板卧推", "40", "10"), 400);
+  assert.equal(setVolume("跑步机（爬坡快走）", "30", ""), 0);
+});
+
+test("表头/显示文案：辅助显示「辅助kg」，自重显示「自重」", () => {
+  assert.equal(weightFieldLabel("辅助引体向上（器械）"), "辅助kg");
+  assert.equal(weightFieldLabel("引体向上（宽握）"), "加重kg");
+  assert.equal(weightFieldLabel("杠铃平板卧推"), "重量kg");
+  assert.equal(weightFieldLabel("跑步机（爬坡快走）"), "时长min");
+
+  assert.equal(weightDisplay("辅助引体向上（器械）", "40"), "辅助 40");
+  assert.equal(weightDisplay("引体向上（宽握）", ""), "自重");
+  assert.equal(weightDisplay("引体向上（宽握）", "10"), "+10");
+  assert.equal(weightDisplay("杠铃平板卧推", "40"), "40");
+});
+
+test("辅助器械动作进对应部位，起始重量提示不说成负重", () => {
+  assert.ok(movesByPart()["背"].some((m) => m.name === "辅助引体向上（器械）"));
+  assert.ok(movesByPart()["胸"].some((m) => m.name === "辅助双杠臂屈伸（器械）"));
+  const p = generateFitnessPlan(
+    baseInput({
+      userPicks: {
+        背: ["辅助引体向上（器械）"],
+      },
+    }),
+  );
+  const hits = p.schedule
+    .flatMap((d) => d.exercises)
+    .filter((e) => e.name === "辅助引体向上（器械）");
+  for (const e of hits) {
+    assert.ok(e.startWeight.includes("辅助"), `起始重量提示异常: ${e.startWeight}`);
   }
 });

@@ -5,9 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
-  isCardioMove,
   rankMovesByFreq,
   groupSameSets,
+  loadKindOf,
+  setVolume,
+  weightFieldLabel,
+  weightDisplay,
   EQUIPMENT_GROUP_KEYS,
   PARTS,
   type PartKey,
@@ -354,8 +357,14 @@ export default function TrainingLog() {
 
   /** 做完这一组：记时间；开了自动休息才起倒计时 */
   function finishSet(row: SetRow) {
-    if (!row.reps.trim() || num(row.reps) <= 0) {
-      setHint({ rowId: row.id, text: "次数要填大于 0 的数" });
+    const cardio = loadKindOf(row.exercise_name) === "cardio";
+    // 有氧填的是时长（分钟），其余填次数；辅助/自重同样按次数记
+    const ok = cardio ? num(row.weight) > 0 : num(row.reps) > 0;
+    if (!ok) {
+      setHint({
+        rowId: row.id,
+        text: cardio ? "时长要填大于 0 的分钟数" : "次数要填大于 0 的数",
+      });
       return;
     }
     setHint(null);
@@ -416,7 +425,7 @@ export default function TrainingLog() {
 
   /** 单组行：折叠时只显示上面那行 ×N，展开后才逐组编辑 */
   const renderSetRow = (r: SetRow, i: number, name: string) => {
-    const cardio = isCardioMove(name);
+    const cardio = loadKindOf(name) === "cardio";
     return (
       <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
         <div
@@ -514,7 +523,7 @@ export default function TrainingLog() {
 
   const isThisWeek = monday === mondayOf(today);
   const weekSets = rows.length;
-  const weekLoad = rows.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
+  const weekLoad = rows.reduce((s, r) => s + setVolume(r.exercise_name, r.weight, r.reps), 0);
 
   return (
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
@@ -636,7 +645,10 @@ export default function TrainingLog() {
                 const list = byDate.get(d) ?? [];
                 const groups = groupsOf(d);
                 const totalSets = list.length;
-                const totalLoad = list.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
+                const totalLoad = list.reduce(
+                  (s, r) => s + setVolume(r.exercise_name, r.weight, r.reps),
+                  0,
+                );
                 const isToday = d === today;
                 return (
                   <section
@@ -667,8 +679,12 @@ export default function TrainingLog() {
                     {/* 该天所有动作组 */}
                     <div className="min-h-0 flex-1 overflow-y-auto">
                       {groups.map(([name, glist]) => {
-                        const vol = glist.reduce((s, r) => s + num(r.weight) * num(r.reps), 0);
-                        const cardio = isCardioMove(name);
+                        const vol = glist.reduce(
+                          (s, r) => s + setVolume(r.exercise_name, r.weight, r.reps),
+                          0,
+                        );
+                        const kind = loadKindOf(name);
+                        const cardio = kind === "cardio";
                         return (
                           <div key={name} className="border-b border-zinc-800/60 last:border-b-0">
                             <div className="flex items-center gap-2 px-3 py-2">
@@ -676,6 +692,11 @@ export default function TrainingLog() {
                               {cardio && (
                                 <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-400">
                                   有氧
+                                </span>
+                              )}
+                              {kind === "assisted" && (
+                                <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-400">
+                                  辅助
                                 </span>
                               )}
                               <span className="shrink-0 text-[11px] tabular-nums text-zinc-500">
@@ -701,7 +722,7 @@ export default function TrainingLog() {
                               }`}
                             >
                               <span>组</span>
-                              <span>{cardio ? "时长min" : "重量kg"}</span>
+                              <span>{weightFieldLabel(name)}</span>
                               {!cardio && <span>次数</span>}
                               <span>时间</span>
                               <span />
@@ -732,7 +753,7 @@ export default function TrainingLog() {
                                       {g.start + 1}-{g.start + g.rows.length}
                                     </span>
                                     <span className="truncate text-sm tabular-nums text-zinc-200">
-                                      {g.weight || "—"}
+                                      {weightDisplay(name, g.weight)}
                                     </span>
                                     {!cardio && (
                                       <span className="truncate text-sm tabular-nums text-zinc-200">
