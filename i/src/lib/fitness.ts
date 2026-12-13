@@ -458,7 +458,7 @@ function startWeight(name: string, kg: number, gender: string, exp: string): str
   const isPushup = /俯卧撑/.test(name) && !/卧推|推举/.test(name);
   if (name.includes("引体") || isPushup || name.includes("悬垂") ||
       /深蹲$/.test(name) || /弓步蹲$/.test(name) || name.includes("臀桥") ||
-      /划船$/.test(name) || name.includes("卷腹") ||
+      /划船$/.test(name) || name.includes("卷腹") || name.includes("仰卧起坐") ||
       name.includes("登山") || name.includes("挺身") || name.includes("跪姿") ||
       name.includes("弹力带") || name.includes("臂屈伸") || name.includes("健腹轮")) {
     if (name.includes("引体")) return "弹力带辅助起步";
