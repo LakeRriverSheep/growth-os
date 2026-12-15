@@ -63,18 +63,25 @@ export async function POST(req: NextRequest) {
   const rest = Number(body.rest);
   const restSec = Number.isFinite(rest) && rest > 0 ? Math.min(Math.round(rest), 3600) : 0;
   const doneAt = strField(body.doneAt, 16);
+  // 一次建多组（「直接设组数」用）：count=4 → 连插 4 行，返回 ids
+  const countRaw = Math.floor(Number(body.count));
+  const count = Number.isFinite(countRaw) && countRaw > 1 ? Math.min(countRaw, 30) : 1;
 
   try {
-    const id = await dbRun(
-      "INSERT INTO exercise_sets (date, exercise_name, weight, reps, rest_sec, done_at) VALUES (?, ?, ?, ?, ?, ?)",
-      date,
-      name,
-      weight,
-      reps,
-      restSec,
-      doneAt,
-    );
-    return NextResponse.json({ ok: true, id });
+    const ids: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const id = await dbRun(
+        "INSERT INTO exercise_sets (date, exercise_name, weight, reps, rest_sec, done_at) VALUES (?, ?, ?, ?, ?, ?)",
+        date,
+        name,
+        weight,
+        reps,
+        restSec,
+        doneAt,
+      );
+      ids.push(Number(id));
+    }
+    return NextResponse.json({ ok: true, id: ids[0] ?? 0, ids });
   } catch {
     return jsonErr("保存这一组失败，请稍后重试", 500);
   }

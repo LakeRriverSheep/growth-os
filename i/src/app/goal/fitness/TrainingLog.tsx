@@ -326,33 +326,67 @@ export default function TrainingLog() {
     return (byDate.get(date) ?? []).filter((r) => r.exercise_name === name);
   }
 
-  /** ＋加一组：照上一组的重量次数复制一行，立刻落库；不起计时器 */
-  async function addSet(date: string, name: string) {
+  /** 直接把组数设成 n：多了补（照上一组的重量次数复制）、少了从尾部删掉。不用一组一组点。 */
+  async function setSetCount(date: string, name: string, target: number) {
+    const want = Math.max(0, Math.min(30, Math.floor(target)));
     const list = rowsOf(date, name);
-    const last = list[list.length - 1];
-    if (last && !last.reps.trim() && !last.weight.trim()) {
-      setHint({ rowId: last.id, text: "先把上一组的次数填上" });
-      return;
-    }
-    const weight = last?.weight ?? "";
-    const reps = last?.reps ?? "";
-    try {
-      const res = await fetch("/api/exercise-sets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, name, weight, reps }),
-      });
-      const data = res.ok ? await res.json() : null;
-      const id = Number(data?.id ?? 0);
+    const cur = list.length;
+    if (want === cur || !Number.isFinite(want)) return;
+
+    if (want > cur) {
+      const last = list[cur - 1];
+      const weight = last?.weight ?? "";
+      const reps = last?.reps ?? "";
+      const add = want - cur;
+      const stamp = Date.now();
+      const tempIds = Array.from({ length: add }, (_, i) => -(stamp + i));
+      // 先乐观加进界面，点得快也不会重复加
       setRows((prev) => [
         ...prev,
-        { id: id || -Date.now(), date, exercise_name: name, weight, reps, rest_sec: 0, done_at: "" },
+        ...tempIds.map((id) => ({
+          id,
+          date,
+          exercise_name: name,
+          weight,
+          reps,
+          rest_sec: 0,
+          done_at: "",
+        })),
       ]);
       if (pending[date]?.includes(name)) savePending(date, (pending[date] ?? []).filter((x) => x !== name));
       setHint(null);
-    } catch {
-      setHint({ rowId: last?.id ?? 0, text: "保存失败，检查一下网络" });
+      try {
+        const res = await fetch("/api/exercise-sets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date, name, weight, reps, count: add }),
+        });
+        const data = res.ok ? await res.json() : null;
+        const ids: number[] = Array.isArray(data?.ids) ? (data.ids as unknown[]).map(Number) : [];
+        if (ids.length) {
+          setRows((prev) =>
+            prev.map((r) => {
+              const k = tempIds.indexOf(r.id);
+              return k >= 0 && ids[k] ? { ...r, id: ids[k] } : r;
+            }),
+          );
+        }
+      } catch {
+        setRows((prev) => prev.filter((r) => !tempIds.includes(r.id)));
+        setHint({ rowId: list[0]?.id ?? 0, text: "保存失败，检查一下网络" });
+      }
+      return;
     }
+
+    // 减少：从尾部删掉多出来的组
+    const drop = list.slice(want);
+    const dropIds = drop.map((r) => r.id);
+    setRows((prev) => prev.filter((r) => !dropIds.includes(r.id)));
+    if (rest && dropIds.includes(rest.rowId)) setRest(null);
+    if (hint && dropIds.includes(hint.rowId)) setHint(null);
+    await Promise.all(
+      dropIds.map((id) => fetch(`/api/exercise-sets?id=${id}`, { method: "DELETE" }).catch(() => {})),
+    );
   }
 
   /** 做完这一组：记时间；开了自动休息才起倒计时 */
@@ -779,13 +813,10 @@ export default function TrainingLog() {
                               );
                             })}
 
-                            <button
-                              type="button"
-                              onClick={() => void addSet(d, name)}
-                              className="flex w-full items-center justify-center gap-1 py-2 text-xs text-zinc-500 transition-colors hover:bg-zinc-900/60 hover:text-emerald-400"
-                            >
-                              <span className="text-sm leading-none">＋</span> 加一组
-                            </button>
+                            <SetCountBar
+                              current={glist.length}
+                              onSet={(n) => void setSetCount(d, name, n)}
+                            />
                           </div>
                         );
                       })}
@@ -797,6 +828,61 @@ export default function TrainingLog() {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 组数设置条：直接输入或点 ±，把这个动作的组数设成 N（多了补、少了删），不用一组一组点。 */
+function SetCountBar({ current, onSet }: { current: number; onSet: (n: number) => void }) {
+  /** 正在输入中的值；null = 显示当前真实组数 */
+  const [draft, setDraft] = useState<string | null>(null);
+
+  function commit() {
+    if (draft === null) return;
+    const n = Number.parseInt(draft, 10);
+    setDraft(null);
+    if (Number.isFinite(n) && n !== current) onSet(n);
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-1 border-t border-zinc-800/40 bg-zinc-900/20 py-1.5">
+      <span className="text-[11px] text-zinc-500">组数</span>
+      <button
+        type="button"
+        aria-label="减一组"
+        onClick={() => {
+          setDraft(null);
+          if (current > 0) onSet(current - 1);
+        }}
+        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+      >
+        −
+      </button>
+      <input
+        value={draft ?? String(current)}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+        onFocus={(e) => e.target.select()}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Escape") setDraft(null);
+        }}
+        inputMode="numeric"
+        aria-label="组数"
+        className="w-10 rounded bg-transparent px-1 py-0.5 text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
+      />
+      <button
+        type="button"
+        aria-label="加一组"
+        onClick={() => {
+          setDraft(null);
+          onSet(current + 1);
+        }}
+        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+      >
+        ＋
+      </button>
+      <span className="text-[11px] text-zinc-600">组</span>
     </div>
   );
 }
