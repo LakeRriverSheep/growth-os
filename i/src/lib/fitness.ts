@@ -216,6 +216,7 @@ const LIB: Record<string, Move[]> = {
     { name: "绳索夹胸（高位）", pattern: "推", muscle: "下胸", compound: false, cue: "滑轮调到高位，双手画弧线抱大腿，手腕内旋，顶峰夹 2 秒", popularity: 7, difficulty: "初级" },
     { name: "绳索夹胸（中位）", pattern: "推", muscle: "中胸", compound: false, cue: "滑轮齐肩高，向内夹紧", popularity: 8, difficulty: "初级" },
     { name: "绳索夹胸（低位）", pattern: "推", muscle: "上胸", compound: false, cue: "滑轮调低，双手向上内收", popularity: 6, difficulty: "初级" },
+    { name: "上斜仰卧夹胸", pattern: "推", muscle: "上胸", compound: false, cue: "上斜凳 30-45° 仰卧，双手从两侧往中间夹（绳索/哑铃皆可），顶峰夹 2 秒", popularity: 7, difficulty: "初级" },
     // 背
     { name: "绳索划船", pattern: "拉", muscle: "背 · 后束", compound: true, cue: "拉到腹部，肩胛先收再屈肘", popularity: 8, difficulty: "初级" },
     { name: "绳索直臂下压", pattern: "拉", muscle: "背阔下缘", compound: false, cue: "双臂伸直下压至大腿前侧，轻重量多组数", popularity: 8, difficulty: "初级" },
@@ -362,6 +363,7 @@ const START_KG: Record<string, number> = {
   "绳索夹胸（高位）": 0.12,
   "绳索夹胸（中位）": 0.12,
   "绳索夹胸（低位）": 0.12,
+  "上斜仰卧夹胸": 0.12,
   "绳索划船": 0.3,
   "绳索直臂下压": 0.2,
   "绳索面拉": 0.1,
