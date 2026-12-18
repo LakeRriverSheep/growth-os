@@ -80,6 +80,7 @@ export const DayColumn = memo(function DayColumn({
   hours,
   hint,
   draggingKey,
+  selectedKeys,
   onBlank,
   onEdit,
   onBlockDown,
@@ -101,6 +102,8 @@ export const DayColumn = memo(function DayColumn({
   hint?: DropHint | null;
   /** 正在被拖走的块 key（半透明，提示「它是源」） */
   draggingKey?: string | null;
+  /** 框选选中的块（`${date}|${block.key}`）；没有选择时传 null，保住 memo */
+  selectedKeys?: Set<string> | null;
   onBlank: (date: string, hour: number, title?: string) => void;
   /** date = 用户点开这一块时所在的列；weekly 事件的单日例外要用真实日期 */
   onEdit: (ev: PlanEvent, date: string) => void;
@@ -135,11 +138,15 @@ export const DayColumn = memo(function DayColumn({
         />
       ))}
 
-      {blocks.map((b) =>
-        b.group ? (
+      {blocks.map((b) => {
+        const blkKey = `${date}|${b.key}`;
+        const selected = !!selectedKeys?.has(blkKey);
+        return b.group ? (
           <GroupBlock
             key={b.key}
             b={b}
+            blkKey={blkKey}
+            selected={selected}
             hourH={hourH}
             open={openKey === b.key}
             onToggle={() => setOpenKey((k) => (k === b.key ? null : b.key))}
@@ -149,13 +156,15 @@ export const DayColumn = memo(function DayColumn({
           <TimeBlock
             key={b.key}
             b={b}
+            blkKey={blkKey}
+            selected={selected}
             hourH={hourH}
             dimmed={!!draggingKey && b.key === draggingKey}
             onEdit={(ev) => onEdit(ev, date)}
             onDown={onBlockDown ? (e) => onBlockDown(e, b, date) : undefined}
           />
-        ),
-      )}
+        );
+      })}
 
       {/* 拖动落点：虚线框 + 目标起止时间 */}
       {hint && (
@@ -232,12 +241,17 @@ function DropCell({
  *  行数按块的实际像素高度决定，短块只留一行、长块才铺满三行。 */
 function TimeBlock({
   b,
+  blkKey,
+  selected,
   hourH,
   dimmed,
   onEdit,
   onDown,
 }: {
   b: DayBlock;
+  /** 框选识别用：`${date}|${b.key}` */
+  blkKey: string;
+  selected?: boolean;
   hourH: number;
   /** 正在被拖走：压暗，让「源」和「落点」一眼分开 */
   dimmed?: boolean;
@@ -259,9 +273,11 @@ function TimeBlock({
       // 只有自己排的日程能拖；课程块（ev == null）拖了也没有可复制的记录
       onPointerDown={ev ? onDown : undefined}
       onClick={ev ? () => onEdit(ev) : undefined}
-      className={`absolute z-10 overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left transition-opacity ${meta.bg} ${
-        meta.edge
-      } ${ev ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
+      // 框选靠它认块：课程块不可选（库里没有它）
+      data-blk={ev ? blkKey : undefined}
+      className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left transition-opacity ${
+        selected ? "z-[15] ring-2 ring-emerald-400 ring-offset-1 ring-offset-zinc-950" : "z-10"
+      } ${meta.bg} ${meta.edge} ${ev ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
         dimmed ? "opacity-30" : ""
       }`}
       style={{
@@ -305,12 +321,17 @@ function TimeBlock({
  *  只受视口边界约束。 */
 function GroupBlock({
   b,
+  blkKey,
+  selected,
   hourH,
   open,
   onToggle,
   onEdit,
 }: {
   b: DayBlock;
+  /** 框选识别用：`${date}|${b.key}` */
+  blkKey: string;
+  selected?: boolean;
   hourH: number;
   open: boolean;
   onToggle: () => void;
@@ -318,6 +339,7 @@ function GroupBlock({
 }) {
   const meta = KIND_META[b.kind];
   const items = b.group ?? [];
+  const hasEvent = items.some((it) => it.event);
   const px = ((toMin(b.end) - toMin(b.start)) / 60) * hourH;
   const oneLine = px < 38;
 
@@ -407,9 +429,12 @@ function GroupBlock({
         type="button"
         onClick={onToggle}
         title={`${items.length} 个日程，点击展开`}
-        className={`absolute z-10 overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left ${meta.bg} ${
-          meta.edge
-        } ${open ? "ring-1 ring-white/50" : ""}`}
+        data-blk={hasEvent ? blkKey : undefined}
+        className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left ${
+          selected
+            ? "z-[15] ring-2 ring-emerald-400 ring-offset-1 ring-offset-zinc-950"
+            : `z-10 ${open ? "ring-1 ring-white/50" : ""}`
+        } ${meta.bg} ${meta.edge}`}
         style={{
           top: `${b.top}%`,
           height: `calc(${b.height}% - 3px)`,

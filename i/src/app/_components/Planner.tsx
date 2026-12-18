@@ -27,6 +27,7 @@ import {
 import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
 import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
+import { useMarqueeSelect, type MarqueeEvent } from "./useMarqueeSelect";
 import InboxBar from "./InboxBar";
 
 /** 前后各缓冲一周：手机上左右滑动时不至于一滑就出头 */
@@ -186,7 +187,37 @@ export default function Planner() {
     [cols, events, hourH, viewRange, overrides],
   );
 
-  /** 本周最早的一个日程开始时间（用于首屏滚动定位） */
+  /** 框选索引：dom 块 key（`${date}|${block.key}`）→ 这个块里能删的日程。
+   *  打包块展开成里面所有自己排的日程；课程块不入表（不可选）。 */
+  const blockIndex = useMemo(() => {
+    const map = new Map<string, MarqueeEvent[]>();
+    for (const { date, blocks } of board) {
+      for (const b of blocks) {
+        const key = `${date}|${b.key}`;
+        if (b.group) {
+          const evs: MarqueeEvent[] = [];
+          for (const g of b.group) if (g.event) evs.push({ date, ev: g.event });
+          if (evs.length) map.set(key, evs);
+        } else if (b.event) {
+          map.set(key, [{ date, ev: b.event }]);
+        }
+      }
+    }
+    return map;
+  }, [board]);
+
+  const {
+    items: selItems,
+    count: selCount,
+    hasWeekly,
+    selectedKeys,
+    box: marqueeBox,
+    onPointerDown: marqueeDown,
+    clear: clearSel,
+    consumeClick: consumeMarqueeClick,
+  } = useMarqueeSelect({ scroller: scrollRef, index: blockIndex });
+
+  /** 整周最早的一个日程开始时间（用于首屏滚动定位） */
   const earliestMin = useMemo(() => {
     let m = DAY_END_MIN;
     for (const { blocks } of board) {
@@ -295,6 +326,14 @@ export default function Planner() {
     });
   }, []);
 
+  /** 点空白：平时是新建日程；刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
+  const handleBlank = useCallback(
+    (date: string, hour: number, title?: string) => {
+      if (consumeMarqueeClick()) return;
+      openNew(date, hour, title);
+    },
+    [consumeMarqueeClick, openNew],
+  );
   /** 拖待办落到某天某小时：打开新建弹窗，标题预填待办文字 */
   const handleDrop = useCallback(
     (date: string, hour: number, text: string) => {
@@ -467,6 +506,60 @@ export default function Planner() {
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // ── 框选多选后一键删除 ───────────────────────────────────────
+  // day  ：非重复日程直接删；每周重复的只藏这一天（写单日例外，其他周照旧）
+  // series：每周重复的从今天起整条删（过去保留，走 API 的「没带 date」分支）
+  const deleteSelected = useCallback(
+    async (scope: "day" | "series") => {
+      if (!selItems.length) return;
+      const seen = new Set<string>();
+      const jobs: Promise<Response | null>[] = [];
+      for (const it of selItems) {
+        for (const { date, ev } of it.events) {
+          const k = `${ev.id}|${scope === "day" ? date : ""}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const q = new URLSearchParams({ id: String(ev.id), today });
+          if (scope === "day" && ev.weekly) q.set("date", date);
+          jobs.push(fetch(`/api/events?${q}`, { method: "DELETE" }).catch(() => null));
+        }
+      }
+      const res = await Promise.all(jobs);
+      const failed = res.filter((r) => r && !r.ok).length;
+      clearSel();
+      setVersion((v) => v + 1);
+      setToast({
+        text: failed
+          ? `已删 ${jobs.length - failed} 个，${failed} 个失败，请重试`
+          : `已删除 ${jobs.length} 个日程`,
+      });
+    },
+    [selItems, today, clearSel],
+  );
+
+  // 切周 / 数据刷新（删、改完）后，旧的选中项已经对不上了 → 清空
+  useEffect(() => {
+    clearSel();
+  }, [monday, version, clearSel]);
+
+  // Delete / Backspace 删选中，Esc 取消选择
+  useEffect(() => {
+    if (selCount === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        clearSel();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        void deleteSelected("day");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selCount, clearSel, deleteSelected]);
 
   /** 整周切换（触摸板双指左右滑 / 键盘左右键）：直接挪锚点到上/下一周 */
   const shiftWeek = useCallback(
@@ -660,6 +753,7 @@ export default function Planner() {
       {/* 主体：一个容器同时管纵向滚动与（窄屏的）横向滑动 */}
       <div
         ref={attachScroll}
+        onPointerDown={marqueeDown}
         className={`planner-scroll min-h-0 flex-1 select-none ${
           narrow
             ? "snap-x snap-mandatory scroll-pl-14 overflow-auto"
@@ -709,6 +803,7 @@ export default function Planner() {
               range={viewRange}
               hours={hours}
               draggingKey={tip ? `e:${tip.ev.id}` : null}
+              selectedKeys={selectedKeys}
               hint={
                 tip?.target?.date === date
                   ? {
@@ -724,7 +819,7 @@ export default function Planner() {
                     }
                   : null
               }
-              onBlank={openNew}
+              onBlank={handleBlank}
               onDrop={handleDrop}
               onEdit={openEdit}
               onBlockDown={beginDrag}
@@ -763,6 +858,61 @@ export default function Planner() {
               <span className="ml-1 text-white/40">{tip.move ? "移动" : "复制"}</span>
             </span>
           </div>
+        </div>
+      )}
+
+      {/* 框选：拖出来的选框 */}
+      {marqueeBox && (
+        <div
+          className="pointer-events-none fixed z-[65] rounded-[2px] border border-emerald-400/80 bg-emerald-400/10"
+          style={{
+            left: marqueeBox.left,
+            top: marqueeBox.top,
+            width: marqueeBox.width,
+            height: marqueeBox.height,
+          }}
+        />
+      )}
+
+      {/* 框选结果：已选 N 个 → 一键删除 */}
+      {selCount > 0 && (
+        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1.5 text-xs text-zinc-200 shadow-xl shadow-black/60">
+          <span className="tabular-nums">已选 {selCount} 个</span>
+          {hasWeekly ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void deleteSelected("day")}
+                title="非重复日程直接删；每周重复的只删这一天，其他周照旧"
+                className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
+              >
+                删这天
+              </button>
+              <button
+                type="button"
+                onClick={() => void deleteSelected("series")}
+                title="每周重复的从今天起整条删掉（过去保留）；非重复日程直接删"
+                className="rounded-full px-2.5 py-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-300"
+              >
+                删整个系列
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void deleteSelected("day")}
+              className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
+            >
+              删除
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={clearSel}
+            className="rounded-full px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+          >
+            取消
+          </button>
         </div>
       )}
 
