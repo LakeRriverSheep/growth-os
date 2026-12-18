@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbGet, dbRun, type Row } from "@/lib/db";
 import { safeJson, strField, isDateStr, jsonErr } from "@/lib/http";
 import { isMealKey, type MealLog, type MealKey } from "@/lib/meals";
+import { withUndo } from "@/lib/undo";
 
 // 饮食记录（三餐）
 // GET    /api/meals?from=YYYY-MM-DD&to=YYYY-MM-DD → { logs: MealLog[] }
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const date = strField(body.date, 10);
@@ -95,7 +96,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return jsonErr("id 不合法");
   try {
@@ -105,3 +106,7 @@ export async function DELETE(req: NextRequest) {
     return jsonErr("删除记录失败", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("记录饮食", handlePOST);
+export const DELETE = withUndo("删除饮食", handleDELETE);

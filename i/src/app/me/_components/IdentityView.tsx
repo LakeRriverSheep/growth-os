@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Action, Identity, IdentityNote, ProfileGroup } from "@/lib/identity";
 import { IDENTITY_DEFAULT } from "@/lib/identity";
+import { UNDO_EVENT } from "@/lib/undoClient";
 import DailyGoals from "./DailyGoals";
 
 // 终版卡 · 我
@@ -370,21 +371,27 @@ export default function IdentityView() {
   const [saved, setSaved] = useState(false);
   const [snapshot, setSnapshot] = useState<Identity | null>(null);
 
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(() => {
     fetch("/api/identity")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d) setData({ ...IDENTITY_DEFAULT, ...d } as Identity);
+        if (d) setData({ ...IDENTITY_DEFAULT, ...d } as Identity);
       })
       .catch(() => {})
-      .finally(() => {
-        if (alive) setLoaded(true);
-      });
-    return () => {
-      alive = false;
-    };
+      .finally(() => setLoaded(true));
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // 全局撤销后重新拉身份层（有未保存的本地改动时不覆盖）
+  useEffect(() => {
+    if (dirty) return;
+    const onUndo = () => load();
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
+  }, [dirty, load]);
 
   const update = useCallback((fn: (d: Identity) => Identity) => {
     setData((prev) => fn(prev));

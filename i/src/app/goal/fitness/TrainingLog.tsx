@@ -16,6 +16,7 @@ import {
   type PartKey,
   type EquipmentGroupKey,
 } from "@/lib/fitness";
+import { UNDO_EVENT, newUndoGroup } from "@/lib/undoClient";
 
 /** 一组 = 一条记录。同一个动作一天可以有多组，重量次数各不同。 */
 type SetRow = {
@@ -236,6 +237,12 @@ export default function TrainingLog() {
 
   useEffect(() => {
     if (days.length) void load(days[0], days[6]);
+    // 全局撤销后重新拉本周训练组
+    const onUndo = () => {
+      if (days.length) void load(days[0], days[6]);
+    };
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
   }, [monday, load]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -378,15 +385,19 @@ export default function TrainingLog() {
       return;
     }
 
-    // 减少：从尾部删掉多出来的组
+    // 减少：从尾部删掉多出来的组（同一个撤销组，按一次 Ctrl+Z 整步还原）
     const drop = list.slice(want);
     const dropIds = drop.map((r) => r.id);
     setRows((prev) => prev.filter((r) => !dropIds.includes(r.id)));
     if (rest && dropIds.includes(rest.rowId)) setRest(null);
     if (hint && dropIds.includes(hint.rowId)) setHint(null);
-    await Promise.all(
-      dropIds.map((id) => fetch(`/api/exercise-sets?id=${id}`, { method: "DELETE" }).catch(() => {})),
-    );
+    const group = newUndoGroup();
+    for (const id of dropIds) {
+      await fetch(`/api/exercise-sets?id=${id}`, {
+        method: "DELETE",
+        headers: { "X-Undo-Group": group },
+      }).catch(() => {});
+    }
   }
 
   /** 做完这一组：记时间；开了自动休息才起倒计时 */

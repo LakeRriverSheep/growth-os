@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun } from "@/lib/db";
 import { safeJson, isDateStr, strField, jsonErr } from "@/lib/http";
+import { withUndo } from "@/lib/undo";
 
 // /api/exercise-logs?date=2026-09-06  → 那天所有动作记录
 // /api/exercise-logs?date=2026-09-06&name=杠铃平板卧推  → 单个动作
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
 
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const date = req.nextUrl.searchParams.get("date") ?? "";
   const name = req.nextUrl.searchParams.get("name") ?? "";
   if (!isDateStr(date) || !name) {
@@ -83,3 +84,7 @@ export async function DELETE(req: NextRequest) {
     return jsonErr("删除动作失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存动作记录", handlePOST);
+export const DELETE = withUndo("删除动作记录", handleDELETE);

@@ -9,12 +9,13 @@ import {
   localSummarize,
   cleanSummary,
 } from "@/lib/summarize";
+import { withUndo } from "@/lib/undo";
 
 // 「AI 总结」：规划/反思/想法三个自由填写区点「AI 总结」时调用。
 // POST /api/summarize  body { text, kind?, date?, type? } → { summary, source, saved }
 // 带了合法 date+type 就顺手落库（entry_summaries），重新打开/周视图都能看到。
 // 没配 AI key 或调用失败时走本地降级（与项目「不填 key 也能跑」的约定一致）。
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
 
@@ -51,3 +52,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ summary, source, saved });
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存 AI 总结", handlePOST);

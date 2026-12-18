@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { UNDO_EVENT } from "@/lib/undoClient";
 
 // 顶部待办收集区：随手记下所有要做的事，拖到下方周计划里排进时间
 // 数据复用 inbox 表（/api/inbox）
@@ -10,25 +11,21 @@ export default function InboxBar({ compact = false }: { compact?: boolean }) {
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
 
-  async function load() {
-    try {
-      const r = await fetch("/api/inbox");
-      if (r.ok) setItems(await r.json());
-    } catch {}
-  }
-
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(() => {
     fetch("/api/inbox")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d) setItems(d);
+        if (d) setItems(d);
       })
       .catch(() => {});
-    return () => {
-      alive = false;
-    };
   }, []);
+
+  useEffect(() => {
+    load();
+    // 全局撤销后重新拉待办
+    window.addEventListener(UNDO_EVENT, load);
+    return () => window.removeEventListener(UNDO_EVENT, load);
+  }, [load]);
 
   async function add() {
     const text = draft.trim();

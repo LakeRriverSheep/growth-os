@@ -9,6 +9,7 @@ import {
   type EventOverride,
   type PlanEvent,
 } from "@/lib/planner";
+import { withUndo } from "@/lib/undo";
 
 // 周计划日历里自己排的日程
 // GET    /api/events?from=YYYY-MM-DD&to=YYYY-MM-DD
@@ -120,7 +121,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const ev = readEvent(body);
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const id = Number(body.id);
@@ -251,7 +252,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return jsonErr("id 不合法");
 
@@ -330,3 +331,8 @@ export async function DELETE(req: NextRequest) {
     return jsonErr("删除日程失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("新建日程", handlePOST);
+export const PATCH = withUndo("修改日程", handlePATCH);
+export const DELETE = withUndo("删除日程", handleDELETE);

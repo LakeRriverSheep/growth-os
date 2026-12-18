@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun, type Row } from "@/lib/db";
 import { safeJson, strField, jsonErr } from "@/lib/http";
+import { withUndo } from "@/lib/undo";
 
 // 每周时间线自定义（按星期几）
 // GET  /api/week-schedule?weekday=周一
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const weekday = typeof body.weekday === "string" ? body.weekday : "";
@@ -86,3 +87,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("保存周计划失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存每周时间线", handlePOST);

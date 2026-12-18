@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getGoal } from "@/lib/goals";
 import { dbGet, dbRun, type Row } from "@/lib/db";
 import { generateFitnessPlan, type FitnessInput } from "@/lib/fitness";
+import { withUndo } from "@/lib/undo";
 
 const SYSTEM_PROMPT = `你是一位个人成长教练，为用户生成具体、可执行、循序渐进的行动计划。
 规则：
@@ -88,7 +89,7 @@ function isStaleFitnessPlan(plan: unknown): boolean {
   return !p.diet || p.macros?.carbRest === undefined;
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const { goalId, answers } = (await req.json()) as {
     goalId: string;
     answers: Record<string, string>;
@@ -164,3 +165,6 @@ ${Object.entries(answers)
     return NextResponse.json({ source: "template", plan });
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("生成规划", handlePOST);

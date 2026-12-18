@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbGet, dbAll, dbRun, type Row } from "@/lib/db";
+import { withUndo } from "@/lib/undo";
 
 // GET /api/records          → 返回全部有记录的日期列表
 // GET /api/records?date=XX  → 返回某一天记录
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 }
 
 // POST /api/records  body: { date, training, diet, calories, done }
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await req.json();
   const { date, training = "", diet = "", calories = "", done = false } = body;
 
@@ -44,3 +45,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true });
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存每日记录", handlePOST);

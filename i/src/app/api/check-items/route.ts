@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun } from "@/lib/db";
 import { safeJson, isDateStr, strField, jsonErr } from "@/lib/http";
+import { withUndo } from "@/lib/undo";
 
 // 时间线打勾项（热身 / 各餐内容）：
 // GET  /api/check-items?date=YYYY-MM-DD            → 当天全部 { item, checked }
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
 
@@ -59,3 +60,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("保存勾选状态失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存每日提醒", handlePOST);

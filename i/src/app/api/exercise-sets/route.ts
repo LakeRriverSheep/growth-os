@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbGet, dbRun } from "@/lib/db";
 import { safeJson, isDateStr, strField, jsonErr } from "@/lib/http";
+import { withUndo } from "@/lib/undo";
 
 // 一组一行：同一动作一天可以有多组、每组重量次数各不相同。
 // GET    /api/exercise-sets?date=2026-11-30            → 那天全部组（按 id 升序 = 做的顺序）
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
 
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
 
@@ -118,7 +119,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const idRaw = req.nextUrl.searchParams.get("id");
   const date = req.nextUrl.searchParams.get("date") ?? "";
   const name = req.nextUrl.searchParams.get("name") ?? "";
@@ -143,3 +144,8 @@ export async function DELETE(req: NextRequest) {
     return jsonErr("删除失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("记录训练组", handlePOST);
+export const PATCH = withUndo("修改训练组", handlePATCH);
+export const DELETE = withUndo("删除训练组", handleDELETE);

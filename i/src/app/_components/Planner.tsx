@@ -30,6 +30,7 @@ import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
 import { useMarqueeSelect, type MarqueeEvent } from "./useMarqueeSelect";
 import InboxBar from "./InboxBar";
+import { newUndoGroup, UNDO_EVENT } from "@/lib/undoClient";
 
 /** 前后各缓冲一周：手机上左右滑动时不至于一滑就出头 */
 const PAD = 7;
@@ -164,6 +165,13 @@ export default function Planner() {
       alive = false;
     };
   }, [monday, version]);
+
+  // 全局撤销：库里数据被还原了，重新拉一遍本周日程（不重置滚动位置 / 当前查看的那天）
+  useEffect(() => {
+    const onUndo = () => setVersion((v) => v + 1);
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
+  }, []);
 
   /** 有效窄屏：手机且不在整周概览模式时，才一屏一天横滑切天 */
   const narrow = layout.narrow && !overview;
@@ -437,13 +445,16 @@ export default function Planner() {
           ok = res.ok;
         } else {
           // 换到另一天：藏掉原来这一天，再建一条单次日程
+          // 两个请求带同一个撤销组：按一次 Ctrl+Z 整步还原
+          const group = newUndoGroup();
           const del = await fetch(`/api/events?id=${r.ev.id}&date=${r.fromDate}`, {
             method: "DELETE",
+            headers: { "X-Undo-Group": group },
           });
           if (del.ok) {
             const res = await fetch("/api/events", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", "X-Undo-Group": group },
               body: JSON.stringify({ ...body, weekly: false }),
             });
             ok = res.ok;
@@ -573,35 +584,37 @@ export default function Planner() {
         }
       }
 
-      const fire = (q: URLSearchParams) =>
-        fetch(`/api/events?${q}`, { method: "DELETE" })
-          .then((r) => r.ok)
-          .catch(() => false);
+      // 一个动作 = 一组：请求逐个发（保证服务端按序归并），撤销时一步还原
+      const group = newUndoGroup();
+      const fire = async (q: URLSearchParams): Promise<boolean> => {
+        const r = await fetch(`/api/events?${q}`, {
+          method: "DELETE",
+          headers: { "X-Undo-Group": group },
+        }).catch(() => null);
+        return !!r && r.ok;
+      };
 
-      const tasks: Promise<boolean>[] = [];
+      let failed = 0;
       for (const { ev, date } of uniq.values()) {
         if (scope === "from" && ev.weekly) {
           if (date >= today) {
-            tasks.push(fire(new URLSearchParams({ id: String(ev.id), fromDate: date, today })));
+            if (!(await fire(new URLSearchParams({ id: String(ev.id), fromDate: date, today })))) {
+              failed++;
+            }
           } else {
             // 过去的 occurrence 只能单独藏：先藏这一天，再从今天起截断后面的
             // （weekly 一个周期只有这一天，两者合起来正好是「这个及以后」）
-            tasks.push(
-              Promise.all([
-                fire(new URLSearchParams({ id: String(ev.id), date, today })),
-                fire(new URLSearchParams({ id: String(ev.id), fromDate: today, today })),
-              ]).then((r) => r.every(Boolean)),
-            );
+            const a = await fire(new URLSearchParams({ id: String(ev.id), date, today }));
+            const b = await fire(new URLSearchParams({ id: String(ev.id), fromDate: today, today }));
+            if (!(a && b)) failed++;
           }
           continue;
         }
         const q = new URLSearchParams({ id: String(ev.id), today });
         if (ev.weekly) q.set("date", date);
-        tasks.push(fire(q));
+        if (!(await fire(q))) failed++;
       }
 
-      const res = await Promise.all(tasks);
-      const failed = res.filter((ok) => !ok).length;
       clearSel();
       setVersion((v) => v + 1);
       setToast({

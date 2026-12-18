@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun, type Row } from "@/lib/db";
 import { safeJson, strField, jsonErr } from "@/lib/http";
+import { withUndo } from "@/lib/undo";
 
 // 全局"随手待办"（无固定时间、不分日期）
 // GET  /api/inbox → [{ id, text, checked }]
@@ -19,7 +20,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const action = body.action;
@@ -55,3 +56,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("操作待办失败，请稍后重试", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("待办操作", handlePOST);

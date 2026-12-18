@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbGet, dbRun, type Row } from "@/lib/db";
 import { safeJson, jsonErr } from "@/lib/http";
 import { REFLECT_QUESTIONS, type ReflectQuestion } from "@/lib/entries";
+import { withUndo } from "@/lib/undo";
 
 // 反思引导问题模板的增删改查
 // 整份 JSON 存 identity 表 key='reflect_questions'
@@ -42,7 +43,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 数组");
   const data = sanitize(body);
@@ -61,3 +62,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("保存反思问题失败", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存反思问题", handlePOST);

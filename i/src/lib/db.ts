@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Client } from "@libsql/client";
 import type { Pool } from "mysql2/promise";
+import { AsyncLocalStorage } from "node:async_hooks";
 
 // ---------------- MySQL 建表语句（MySQL 方言） ----------------
 const SCHEMA_MYSQL = `
@@ -178,6 +179,15 @@ const SCHEMA_MYSQL = `
     summary MEDIUMTEXT,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (date, type)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+  -- 全局撤销：每次写操作前快照被改动的表，撤销时整表还原（见 lib/undo.ts）
+  CREATE TABLE IF NOT EXISTS undo_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    label VARCHAR(255) NOT NULL DEFAULT '',
+    payload LONGTEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    grp VARCHAR(64) NOT NULL DEFAULT ''
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 `;
 
@@ -354,10 +364,54 @@ const SCHEMA_SQLITE = `
     updated_at TEXT DEFAULT (datetime('now', 'localtime')),
     PRIMARY KEY (date, type)
   );
+
+  -- 全局撤销：每次写操作前快照被改动的表，撤销时整表还原（见 lib/undo.ts）
+  CREATE TABLE IF NOT EXISTS undo_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    label TEXT NOT NULL DEFAULT '',
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    grp TEXT NOT NULL DEFAULT ''
+  );
 `;
 
 type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
+
+// ---------------- 全局撤销：写前快照（见 lib/undo.ts） ----------------
+// 在一次 withUndoCapture 里发生的 dbRun 写入，会先把「被改到的表」整表拍一份快照（每张表只拍第一次）。
+// 撤销 = 把这些表整表还原回快照。保留原始 id，所以外键引用（event_overrides 等）也能原样回来。
+
+export type UndoCapture = { tables: Map<string, Row[]> };
+const undoAps = new AsyncLocalStorage<UndoCapture>();
+
+/** 在这段回调里发生的写入会被快照；回调结束后用 currentUndoCapture() 取结果 */
+export function withUndoCapture<T>(fn: () => Promise<T>): Promise<T> {
+  return undoAps.run({ tables: new Map() }, fn);
+}
+export function currentUndoCapture(): UndoCapture | undefined {
+  return undoAps.getStore();
+}
+
+/** 表名白名单：直接从建表语句里抠，SQL 解析出来的名字必须在这里才允许快照/还原 */
+const TABLES = new Set<string>(
+  [...SCHEMA_SQLITE.matchAll(/CREATE TABLE IF NOT EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]),
+);
+const WRITE_TABLE_RE =
+  /^\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+["`]?([A-Za-z_][A-Za-z0-9_]*)["`]?/i;
+
+/** 写之前给「这次要改的表」拍快照；只拍一次（同一请求里后续对同表的写不再覆盖） */
+async function snapshotBeforeWrite(sql: string): Promise<void> {
+  const cap = undoAps.getStore();
+  if (!cap) return;
+  const table = WRITE_TABLE_RE.exec(sql)?.[1];
+  if (!table || table === "undo_log" || !TABLES.has(table) || cap.tables.has(table)) return;
+  try {
+    cap.tables.set(table, await dbAll<Row>(`SELECT * FROM ${table}`));
+  } catch {
+    // 表还不存在之类：跳过，不影响正常写入
+  }
+}
 
 const useMysql = !!process.env.MYSQL_HOST;
 const useTurso = !useMysql && !!process.env.TURSO_DATABASE_URL;
@@ -376,6 +430,8 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE event_overrides ADD COLUMN note TEXT DEFAULT NULL",
   // 每周重复的截止日：让「从某天起改/删」可以只动未来、冻结过去
   "ALTER TABLE events ADD COLUMN until TEXT DEFAULT NULL",
+  // 全局撤销：同一次动作发多个请求时用 grp 归并成一步
+  "ALTER TABLE undo_log ADD COLUMN grp TEXT NOT NULL DEFAULT ''",
 ];
 
 // MySQL 幂等迁移：处理老表结构升级（CREATE TABLE IF NOT EXISTS 不会改已存在的表）
@@ -388,6 +444,8 @@ const MYSQL_MIGRATIONS: string[] = [
   "ALTER TABLE event_overrides ADD COLUMN note TEXT NULL",
   // 每周重复的截止日（空 = 一直重复）
   "ALTER TABLE events ADD COLUMN until VARCHAR(32) NULL",
+  // 全局撤销：同一次动作发多个请求时用 grp 归并成一步
+  "ALTER TABLE undo_log ADD COLUMN grp VARCHAR(64) NOT NULL DEFAULT ''",
 ];
 
 // ---------------- SQLite → MySQL 方言自动转换 ----------------
@@ -539,6 +597,7 @@ export async function dbAll<T = Row>(
 
 export async function dbRun(sql: string, ...params: SqlValue[]): Promise<number> {
   await ensureReady();
+  await snapshotBeforeWrite(sql);
   if (mysqlPool) {
     const [result] = await mysqlPool.execute(toMysql(sql), params);
     const r = result as { insertId?: number };

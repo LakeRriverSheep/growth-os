@@ -7,6 +7,7 @@ import {
   type BehaviorItem,
   type CompetenceGroup,
 } from "@/lib/dailyGoals";
+import { withUndo } from "@/lib/undo";
 
 // 今日提醒两类清单（每天会做的事 + 认知/见识/能力）的增删改查
 // 整份 JSON 存 identity 表 key='lists'
@@ -65,7 +66,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const data = sanitize(body);
@@ -84,3 +85,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("保存清单失败", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存清单", handlePOST, { coalesceSec: 30 });

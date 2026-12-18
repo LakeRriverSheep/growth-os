@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, REFLECT_QUESTIONS, type DailyEntry, type EntryType, type ReflectQuestion } from "@/lib/entries";
 import { MarkdownEditor } from "@/app/_components/Markdown";
 import { useAutoSave } from "@/lib/useAutoSave";
+import { UNDO_EVENT } from "@/lib/undoClient";
 
 // 日视图：三个 tab（规划/反思/想法）
 // 规划/想法：大片自由写（Markdown，编辑/预览切换）
@@ -15,22 +16,33 @@ export default function EntryDayView({ date }: { date: string }) {
   const [entries, setEntries] = useState<DailyEntry[]>([]);
   const [active, setActive] = useState<EntryType>("plan");
   const [loading, setLoading] = useState(true);
+  /** 全局撤销后 +1：让编辑器把文字换成库里的版本（且不回写） */
+  const [rev, setRev] = useState(0);
+
+  const pull = useCallback(
+    () =>
+      fetch(`/api/entries?from=${date}&to=${date}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) setEntries(d.entries ?? []);
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false)),
+    [date],
+  );
 
   useEffect(() => {
-    let alive = true;
-    fetch(`/api/entries?from=${date}&to=${date}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (alive && d) setEntries(d.entries ?? []);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
+    void pull();
+  }, [pull]);
+
+  // 全局撤销：重新拉当天内容，再让编辑器同步成库里的版本
+  useEffect(() => {
+    const onUndo = () => {
+      void pull().then(() => setRev((v) => v + 1));
     };
-  }, [date]);
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
+  }, [pull]);
 
   const contentFor = (type: EntryType): string =>
     entries.find((e) => e.type === type)?.content ?? "";
@@ -99,6 +111,7 @@ export default function EntryDayView({ date }: { date: string }) {
         <ReflectEditor
           key={`${date}:reflect`}
           date={date}
+          rev={rev}
           initial={contentFor("reflect")}
           initialSummary={summaryFor("reflect")}
           onSaved={(content) => rememberEntry("reflect", content)}
@@ -109,6 +122,7 @@ export default function EntryDayView({ date }: { date: string }) {
           key={`${date}:${active}`}
           date={date}
           type={active}
+          rev={rev}
           initial={contentFor(active)}
           initialSummary={summaryFor(active)}
           onSaved={(content) => rememberEntry(active, content)}
@@ -122,12 +136,15 @@ export default function EntryDayView({ date }: { date: string }) {
 // 反思：可增删问题模板，逐条回答 + 自由填写区，自动保存整块内容
 function ReflectEditor({
   date,
+  rev,
   initial,
   initialSummary,
   onSaved,
   onSummarySaved,
 }: {
   date: string;
+  /** 全局撤销后 +1：内容要换回库里的版本 */
+  rev: number;
   initial: string;
   initialSummary: string;
   onSaved: (content: string) => void;
@@ -152,7 +169,7 @@ function ReflectEditor({
 
   // 内容变化就保存（400ms 内落库，连续打字也会周期性存），草稿兜底
   const content = useMemo(() => buildReflectContent(answers, questions), [answers, questions]);
-  const { status, flush } = useAutoSave({
+  const { status, flush, adopt } = useAutoSave({
     date,
     type: "reflect",
     content,
@@ -160,6 +177,34 @@ function ReflectEditor({
     onRestore: (draft) => setAnswers(parseAnswers(draft)),
     onSaved,
   });
+
+  // 全局撤销还原了库里的内容：把编辑器换成库里的版本（问题模板也重拉），且不触发回写
+  const revRef = useRef(rev);
+  useEffect(() => {
+    if (rev === revRef.current) return;
+    revRef.current = rev;
+    let alive = true;
+    (async () => {
+      let qs = questions;
+      try {
+        const r = await fetch("/api/reflect-questions");
+        if (r.ok) {
+          const d = await r.json();
+          if (Array.isArray(d) && d.length) qs = d as ReflectQuestion[];
+        }
+      } catch {
+        // 用当前问题列表兜底
+      }
+      if (!alive) return;
+      const next = parseAnswers(initial);
+      adopt(buildReflectContent(next, qs));
+      setQuestions(qs);
+      setAnswers(next);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [rev, initial, questions, adopt]);
 
   const setAnswer = (key: string, val: string) => {
     setAnswers((m) => ({ ...m, [key]: val }));
@@ -323,6 +368,7 @@ function parseAnswers(content: string): Record<string, string> {
 function FreeEditor({
   date,
   type,
+  rev,
   initial,
   initialSummary,
   onSaved,
@@ -330,13 +376,15 @@ function FreeEditor({
 }: {
   date: string;
   type: EntryType;
+  /** 全局撤销后 +1：内容要换回库里的版本 */
+  rev: number;
   initial: string;
   initialSummary: string;
   onSaved: (content: string) => void;
   onSummarySaved: (summary: string) => void;
 }) {
   const [content, setContent] = useState(initial);
-  const { status, flush } = useAutoSave({
+  const { status, flush, adopt } = useAutoSave({
     date,
     type,
     content,
@@ -344,6 +392,15 @@ function FreeEditor({
     onRestore: setContent,
     onSaved,
   });
+
+  // 全局撤销还原了库里的内容：换成库里的版本，且不触发回写
+  const revRef = useRef(rev);
+  useEffect(() => {
+    if (rev === revRef.current) return;
+    revRef.current = rev;
+    adopt(initial);
+    setContent(initial);
+  }, [rev, initial, adopt]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

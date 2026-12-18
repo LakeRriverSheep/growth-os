@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun } from "@/lib/db";
+import { withUndo } from "@/lib/undo";
 
 // 思想卡片（reflection-cards 合并版）：前端数据存 cards 表
 // GET 读全部 / POST upsert / DELETE 按 id 删除
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!tokenOk(req)) {
     return NextResponse.json({ error: "unauthorized: 访问口令不对" }, { status: 401 });
   }
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   if (!tokenOk(req)) {
     return NextResponse.json({ error: "unauthorized: 访问口令不对" }, { status: 401 });
   }
@@ -83,3 +84,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "删除卡片失败" }, { status: 500 });
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存卡片", handlePOST);
+export const DELETE = withUndo("删除卡片", handleDELETE);

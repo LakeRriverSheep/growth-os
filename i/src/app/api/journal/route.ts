@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbAll, dbRun, type Row } from "@/lib/db";
 import { safeJson, strField, isDateStr, jsonErr } from "@/lib/http";
 import { isJournalKind, type JournalEntry } from "@/lib/journal";
+import { withUndo } from "@/lib/undo";
 
 // 周记录图文条目
 // GET    /api/journal?from=YYYY-MM-DD&to=YYYY-MM-DD → { entries: JournalEntry[] }
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const e = readEntry(body);
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const id = Number(body.id);
@@ -119,7 +120,7 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isInteger(id) || id <= 0) return jsonErr("id 不合法");
   try {
@@ -129,3 +130,8 @@ export async function DELETE(req: NextRequest) {
     return jsonErr("删除记录失败", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存周记", handlePOST);
+export const PATCH = withUndo("修改周记", handlePATCH);
+export const DELETE = withUndo("删除周记", handleDELETE);

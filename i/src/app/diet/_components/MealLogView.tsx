@@ -5,6 +5,7 @@ import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals"
 import ImageViewer from "@/app/_components/ImageViewer";
 import PageHeader from "@/app/_components/PageHeader";
 import WeekNav from "@/app/_components/WeekNav";
+import { UNDO_EVENT } from "@/lib/undoClient";
 
 const MAX_IMAGES = 9;
 const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 单图上限 3MB（上传时自动压缩，超过就压到 3MB 内）
@@ -45,7 +46,11 @@ export default function MealLogView({
   }, []);
 
   useEffect(() => {
-    fetchWeek(monday);
+    void fetchWeek(monday);
+    // 全局撤销后重新拉本周饮食
+    const onUndo = () => void fetchWeek(monday);
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
   }, [monday, fetchWeek]);
 
   const shift = useCallback((n: number) => {

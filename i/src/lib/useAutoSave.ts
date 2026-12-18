@@ -167,6 +167,26 @@ export function useAutoSave({
     }
   }, []);
 
+  /** 外部把内容换成了库里的版本（全局撤销还原）：视为已保存，清掉待存计时器，不再回写 */
+  const adopt = useCallback(
+    (val: string) => {
+      if (timerRef.current != null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      contentRef.current = val;
+      savedRef.current = val;
+      dirtyRef.current = false;
+      pendingRef.current = false;
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        // 忽略
+      }
+    },
+    [draftKey],
+  );
+
   // 页面隐藏 / 关闭：sendBeacon 最可靠，不依赖 fetch 来得及完成
   useEffect(() => {
     const beacon = () => {
@@ -219,5 +239,5 @@ export function useAutoSave({
     };
   }, [date, type, writeDraft]);
 
-  return { status, flush };
+  return { status, flush, adopt };
 }

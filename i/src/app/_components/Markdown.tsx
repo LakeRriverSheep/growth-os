@@ -222,6 +222,12 @@ export function MarkdownEditor({
   const [summarizeError, setSummarizeError] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
 
+  // 父组件从库里重新拉到总结（全局撤销还原 / 重新打开）时同步过来
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 同步父组件重新拉到的总结（撤销还原）
+    setSummary(initialSummary?.trim() || null);
+  }, [initialSummary]);
+
   // 非 fill：自动增高，内容撑开，不出现内部滚动条，整页随之滚动
   useEffect(() => {
     if (fill) return;

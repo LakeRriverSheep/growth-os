@@ -7,6 +7,7 @@ import {
   type CompetenceGroup,
   type CompetenceItem,
 } from "@/lib/dailyGoals";
+import { UNDO_EVENT } from "@/lib/undoClient";
 
 // 今日提醒：① 厉害的人每天会做的事（每天重置）② 认知·见识·能力（长期建档）
 // 两类清单均可手动增删，整份存 /api/lists；勾选状态分别存 check_items / me_flags
@@ -104,38 +105,37 @@ export default function DailyGoals() {
     }
   }, []);
 
-  useEffect(() => {
-    let alive = true;
+  const load = useCallback(() => {
     fetch("/api/lists")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (alive && d) {
+        if (d) {
           setBehaviors(d.behaviors ?? BEHAVIORS);
           setCompetence(d.competence ?? COMPETENCE);
         }
       })
       .catch(() => {});
-
     fetch(`/api/check-items?date=${date}`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: { item: string; checked: number }[]) => {
-        if (!alive) return;
         const map: Record<string, boolean> = {};
         for (const r of rows) map[r.item] = !!r.checked;
         setChecks(map);
       })
       .catch(() => {});
-
     fetch("/api/me-flags")
       .then((r) => (r.ok ? r.json() : {}))
-      .then((map: Record<string, boolean>) => {
-        if (alive) setFlags(map);
-      })
+      .then((map: Record<string, boolean>) => setFlags(map))
       .catch(() => {});
-    return () => {
-      alive = false;
-    };
   }, [date]);
+
+  useEffect(() => {
+    load();
+    // 全局撤销后重新拉清单 / 今日勾选 / 长期清单
+    const onUndo = () => load();
+    window.addEventListener(UNDO_EVENT, onUndo);
+    return () => window.removeEventListener(UNDO_EVENT, onUndo);
+  }, [load]);
 
   async function toggleCheck(key: string, next: boolean) {
     if (!date) return;

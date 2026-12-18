@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { dbGet, dbRun, type Row } from "@/lib/db";
 import { safeJson, jsonErr } from "@/lib/http";
 import { IDENTITY_DEFAULT, type Identity, type IdentityNote } from "@/lib/identity";
+import { withUndo } from "@/lib/undo";
 
 // 身份层 CRUD：整份 JSON 存 identity 表（key='main'）
 // GET  /api/identity            → 返回整份（库空时返回默认值）
@@ -84,7 +85,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = await safeJson(req);
   if (!body) return jsonErr("请求体必须是 JSON 对象");
   const data = sanitize(body);
@@ -103,3 +104,6 @@ export async function POST(req: NextRequest) {
     return jsonErr("保存身份层失败", 500);
   }
 }
+
+// 全局撤销：成功后记一步（见 lib/undo.ts）
+export const POST = withUndo("保存身份层", handlePOST);

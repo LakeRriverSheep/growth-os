@@ -5,6 +5,7 @@ import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date"
 import PageHeader from "@/app/_components/PageHeader";
 import WeekNav from "@/app/_components/WeekNav";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, type DailyEntry } from "@/lib/entries";
+import { UNDO_EVENT } from "@/lib/undoClient";
 
 /** 反思内容是 `【标签】\n内容` 格式，展示时剥掉标签行，只留回答 */
 function previewOf(content: string): string {
@@ -49,19 +50,25 @@ export default function EntryWeekView({
     let alive = true;
     const from = monday;
     const to = addDays(monday, 6);
-    fetch(`/api/entries?from=${from}&to=${to}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (alive) setEntries(d?.entries ?? []);
-      })
-      .catch(() => {
-        if (alive) setEntries([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    const pull = () =>
+      fetch(`/api/entries?from=${from}&to=${to}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (alive) setEntries(d?.entries ?? []);
+        })
+        .catch(() => {
+          if (alive) setEntries([]);
+        })
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
+    void pull();
+    // 全局撤销后重新拉本周规划反思
+    const onUndo = () => void pull();
+    window.addEventListener(UNDO_EVENT, onUndo);
     return () => {
       alive = false;
+      window.removeEventListener(UNDO_EVENT, onUndo);
     };
   }, [monday]);
 
