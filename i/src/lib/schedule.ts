@@ -32,6 +32,8 @@ export const PERIOD_TIME: Record<string, [string, string]> = {
   "5-6": ["14:30", "16:10"],
   "7-8": ["16:30", "18:10"],
   "9-10": ["19:00", "20:30"],
+  // 全天实训（1-8 节连上，含午休），仅实训周使用
+  "1-8": ["08:20", "18:10"],
 };
 
 /** 课表的 5 个时段槽位（左侧时间轴按它标节次） */
@@ -47,26 +49,34 @@ function mk(id: string, day: string, period: string, name: string, teacher: stri
 }
 
 export const CLASS_SCHEDULE: Course[] = [
-  // 周一
-  mk("mon1", "周一", "1-2", "算法设计与分析", "赵小蕾", "图书馆6楼11机房", "4-18双"),
-  mk("mon2", "周一", "3-4", "算法设计与分析", "赵小蕾", "图书馆6楼11机房", "3-19"),
-  mk("mon3", "周一", "5-6", "人工智能数学基础", "吴志寒", "图书馆506", "3-19"),
+  // 周一（第18周为 JavaEE 实训周，1-6 节被实训顶掉）
+  mk("mon1", "周一", "1-2", "算法设计与分析", "赵小蕾", "图书馆6楼11机房", "4-16双"),
+  mk("mon2", "周一", "3-4", "算法设计与分析", "赵小蕾", "图书馆6楼11机房", "3-17,19"),
+  mk("mon3", "周一", "5-6", "人工智能数学基础", "吴志寒", "图书馆506", "3-17,19"),
   mk("mon4", "周一", "9-10", "Java EE企业级开发", "黄勇", "图书馆5楼4机房", "3-19"),
-  // 周二
+  // 周二（第18周周二 9-10 为 JavaEE 期末考）
   mk("tue1", "周二", "3-4", "人工智能数学基础", "吴志寒", "图书馆506", "3-19"),
   mk("tue2", "周二", "7-8", "国家安全教育", "陈丽颖", "崇德楼205", "7-8"),
-  mk("tue3", "周二", "9-10", "Java EE企业级开发", "黄勇", "图书馆5楼4机房", "3-19"),
+  mk("tue3", "周二", "9-10", "Java EE企业级开发", "黄勇", "图书馆5楼4机房", "3-17"),
   // 周三
   mk("wed1", "周三", "1-2", "软件工程", "甘利", "图书馆5楼5机房", "3-19"),
   mk("wed2", "周三", "3-4", "软件工程", "甘利", "图书馆5楼5机房", "3-19"),
   mk("wed3", "周三", "5-6", "中国近代史纲要", "彭语嫣", "明德楼601", "3-18"),
   mk("wed4", "周三", "7-8", "软件体系结构", "钟泽荣", "图书馆6楼9机房", "3-19"),
   mk("wed5", "周三", "9-10", "软件体系结构", "钟泽荣", "图书馆6楼9机房", "3-19单"),
-  // 周四
-  mk("thu1", "周四", "3-4", "就业指导", "谭剑音", "弘德楼3楼阶梯教室", "11-19"),
-  mk("thu2", "周四", "5-6", "中国近代史纲要", "彭语嫣", "明德楼601", "4-18双"),
+  // 周四（第18周为 JavaEE 实训周，1-8 节被实训顶掉）
+  mk("thu1", "周四", "3-4", "就业指导", "谭剑音", "弘德楼3楼阶梯教室", "11-17,19"),
+  mk("thu2", "周四", "5-6", "中国近代史纲要", "彭语嫣", "明德楼601", "4-16双"),
   mk("thu3", "周四", "9-10", "形势与政策5", "腰蓝", "弘德楼201", "3-9单"),
   // 周五～周日：无课
+
+  // ── JavaEE 第 17/18 周单独安排（实训 + 期末考） ──
+  // 第 17 周：周一 7-8 实训 + 周一/周二 9-10 正常课
+  mk("jee17_mon78", "周一", "7-8", "JavaEE 实训", "黄勇", "创业楼3楼软件实训室", "17"),
+  // 第 18 周：周一/周四全天实训，周二 9-10 期末考
+  mk("jee18_mon", "周一", "1-8", "JavaEE 实训", "黄勇", "图书馆5楼5机房", "18"),
+  mk("jee18_tue", "周二", "9-10", "JavaEE 期末考", "黄勇", "图书馆5楼4机房", "18"),
+  mk("jee18_thu", "周四", "1-8", "JavaEE 实训", "黄勇", "图书馆5楼5机房", "18"),
 ];
 
 /** 实践/实训课程（整周性质，某周整周停课，只作提示，不进时间线） */
@@ -97,13 +107,33 @@ export function parseWeeks(weeks: string): { from: number; to: number; parity: 0
   };
 }
 
+type WeekSeg = { from: number; to: number; parity: 0 | 1 | 2 };
+
+/** 解析周次字段，支持逗号分隔多段 + 单周：如 "3-17,19"、"17"、"4-16双"。
+ *  每段形如 "from-to[单双]" 或单周 "N"。 */
+export function parseWeeksList(weeks: string): WeekSeg[] {
+  return weeks
+    .split(/[,，、]/)
+    .map((seg) => {
+      const m = /^(\d+)\s*(?:[-–~]\s*(\d+))?\s*(单|双)?/.exec(seg.trim());
+      if (!m) return null;
+      const from = Number(m[1]);
+      const to = m[2] ? Number(m[2]) : from;
+      const parity = m[3] === "单" ? 1 : m[3] === "双" ? 2 : 0;
+      return { from, to, parity };
+    })
+    .filter((x): x is WeekSeg => x !== null);
+}
+
 /** 该课程在第 week 周是否要上 */
 export function courseOnWeek(c: Course, week: number): boolean {
-  const { from, to, parity } = parseWeeks(c.weeks);
-  if (week < from || week > to) return false;
-  if (parity === 1 && week % 2 === 0) return false;
-  if (parity === 2 && week % 2 === 1) return false;
-  return true;
+  for (const { from, to, parity } of parseWeeksList(c.weeks)) {
+    if (week < from || week > to) continue;
+    if (parity === 1 && week % 2 === 0) continue;
+    if (parity === 2 && week % 2 === 1) continue;
+    return true;
+  }
+  return false;
 }
 
 /** 某一天（YYYY-MM-DD）实际要上的课：按星期匹配 + 周次/单双周过滤 */
