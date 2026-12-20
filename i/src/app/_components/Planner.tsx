@@ -21,6 +21,7 @@ import {
   hoursInRange,
   pctHeight,
   pctTop,
+  type EventKind,
   type EventOverride,
   type PlanEvent,
 } from "@/lib/planner";
@@ -43,6 +44,20 @@ const NARROW_W = 768; // 窄于此宽度：一屏一天，左右滑动
 
 type Layout = { w: number; h: number; narrow: boolean; sbw: number };
 
+/** 拖拽复制的落点：还没写入，等用户选「只这一个地方」还是「这一个及以后每周」 */
+type PasteOffer = {
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  kind: EventKind;
+  note: string;
+  /** 每周重复时沿用的截止日（源 weekly 有截止且落点还在范围内） */
+  until?: string;
+  /** 提示文案：周一 12-21 07:00–08:00 */
+  when: string;
+};
+
 function hourLabel(h: number): string {
   return `${String(h).padStart(2, "0")}:00`;
 }
@@ -59,6 +74,8 @@ export default function Planner() {
   const [overrides, setOverrides] = useState<EventOverride[]>([]);
   const [version, setVersion] = useState(0);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  /** 拖拽复制松手后的待选粘贴范围 */
+  const [paste, setPaste] = useState<PasteOffer | null>(null);
   const [layout, setLayout] = useState<Layout>({
     w: 0,
     h: 0,
@@ -316,6 +333,7 @@ export default function Planner() {
     !!today && cols.includes(today) && nowMin >= viewRange.startMin && nowMin < viewRange.endMin;
 
   const openNew = useCallback((date: string, hour: number, title?: string) => {
+    setPaste(null);
     setSheet({
       mode: "new",
       date,
@@ -375,8 +393,11 @@ export default function Planner() {
   // ── 拖拽：块拖到另一天／另一时段 ───────────────────────────
   const [toast, setToast] = useState<{ text: string; undoId?: number } | null>(null);
 
-  /** 落点：默认复制（源块不动），按住 Shift 才是移动 */
+  /** 落点：默认复制（源块不动），按住 Shift 才是移动。
+   *  复制不直接写入：先让用户选「只这一个地方」还是「这一个及以后每周」。 */
   const commitDrop = useCallback(async (r: DropResult) => {
+    setPaste(null);
+    setToast(null);
     const start = fromMin(r.startMin);
     // 轴尾 24:00 存不进去（TIME_RE 只认 00–23），压到 23:59
     const end = fromMin(Math.min(r.startMin + r.durMin, DAY_END_MIN - 1));
@@ -388,7 +409,6 @@ export default function Planner() {
       title: r.ev.title,
       kind: r.ev.kind,
       note: r.ev.note,
-      weekly: r.ev.weekly,
     };
 
     if (r.mode === "move") {
@@ -424,15 +444,7 @@ export default function Planner() {
             const res = await fetch("/api/events", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                date: r.date,
-                start,
-                end,
-                title: r.ev.title,
-                kind: r.ev.kind,
-                note: r.ev.note,
-                weekly: false,
-              }),
+              body: JSON.stringify({ ...body, weekly: false }),
             });
             ok = res.ok;
           }
@@ -449,7 +461,7 @@ export default function Planner() {
       const res = await fetch("/api/events", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: r.ev.id, ...body, today }),
+        body: JSON.stringify({ id: r.ev.id, ...body, weekly: false, today }),
       });
       if (!res.ok) {
         setToast({ text: "移动失败，稍后再试" });
@@ -460,23 +472,59 @@ export default function Planner() {
       return;
     }
 
-    const res = await fetch("/api/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...body,
-        // 复制到截止日之后时不要沿用旧的 until，否则新系列一天都不显示
-        until: r.ev.until && r.date <= r.ev.until ? r.ev.until : undefined,
-      }),
+    // 复制：弹条选范围
+    clearSel();
+    setPaste({
+      ...body,
+      // 复制到截止日之后时不要沿用旧的 until，否则新系列一天都不显示
+      until: r.ev.weekly && r.ev.until && r.date <= r.ev.until ? r.ev.until : undefined,
+      when,
     });
-    const data = res.ok ? ((await res.json()) as { id?: number }) : null;
-    if (!data) {
-      setToast({ text: "复制失败，稍后再试" });
-      return;
-    }
-    setVersion((v) => v + 1);
-    setToast({ text: `已复制到 ${when}`, undoId: data.id });
-  }, [today]);
+  }, [clearSel, today]);
+
+  /** 落定复制范围：weekly=false 只粘这个时间块；weekly=true 从这天起每周重复 */
+  const commitPaste = useCallback(
+    async (weekly: boolean) => {
+      if (!paste) return;
+      const p = paste;
+      setPaste(null);
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: p.date,
+          start: p.start,
+          end: p.end,
+          title: p.title,
+          kind: p.kind,
+          note: p.note,
+          weekly,
+          until: weekly ? p.until : undefined,
+        }),
+      });
+      const data = res.ok ? ((await res.json()) as { id?: number }) : null;
+      if (!data) {
+        setToast({ text: "复制失败，稍后再试" });
+        return;
+      }
+      setVersion((v) => v + 1);
+      setToast({
+        text: weekly ? `已复制 · 每${weekdayCn(p.date)} ${p.start}–${p.end}` : `已复制到 ${p.when}`,
+        undoId: data.id,
+      });
+    },
+    [paste],
+  );
+
+  // Esc 取消待选的粘贴
+  useEffect(() => {
+    if (!paste) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPaste(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paste]);
 
   const { tip, begin: beginDrag, consumeClick } = useBlockDrag({
     range: viewRange,
@@ -489,6 +537,7 @@ export default function Planner() {
   const openEdit = useCallback(
     (ev: PlanEvent, date: string) => {
       if (consumeClick()) return;
+      setPaste(null);
       setSheet({ mode: "edit", event: ev, date });
     },
     [consumeClick],
@@ -508,31 +557,57 @@ export default function Planner() {
   }, [toast]);
 
   // ── 框选多选后一键删除 ───────────────────────────────────────
-  // day  ：非重复日程直接删；每周重复的只藏这一天（写单日例外，其他周照旧）
-  // series：每周重复的从今天起整条删（过去保留，走 API 的「没带 date」分支）
+  // one ：仅删这一个（weekly 只藏这一天，其他周照旧；其他日程直接删）
+  // from：这个及以后（weekly 从这一天起不再出现，更早的保留；其他日程直接删）
   const deleteSelected = useCallback(
-    async (scope: "day" | "series") => {
+    async (scope: "one" | "from") => {
       if (!selItems.length) return;
-      const seen = new Set<string>();
-      const jobs: Promise<Response | null>[] = [];
+      // 同一个日程（id）被多列选中：仅删这一个 → 按日期各删各的；
+      // 这个及以后 → 只按最早的那一天切一次
+      const uniq = new Map<string, { ev: PlanEvent; date: string }>();
       for (const it of selItems) {
         for (const { date, ev } of it.events) {
-          const k = `${ev.id}|${scope === "day" ? date : ""}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          const q = new URLSearchParams({ id: String(ev.id), today });
-          if (scope === "day" && ev.weekly) q.set("date", date);
-          jobs.push(fetch(`/api/events?${q}`, { method: "DELETE" }).catch(() => null));
+          const k = scope === "one" ? `${ev.id}|${date}` : String(ev.id);
+          const cur = uniq.get(k);
+          if (!cur || date < cur.date) uniq.set(k, { ev, date });
         }
       }
-      const res = await Promise.all(jobs);
-      const failed = res.filter((r) => r && !r.ok).length;
+
+      const fire = (q: URLSearchParams) =>
+        fetch(`/api/events?${q}`, { method: "DELETE" })
+          .then((r) => r.ok)
+          .catch(() => false);
+
+      const tasks: Promise<boolean>[] = [];
+      for (const { ev, date } of uniq.values()) {
+        if (scope === "from" && ev.weekly) {
+          if (date >= today) {
+            tasks.push(fire(new URLSearchParams({ id: String(ev.id), fromDate: date, today })));
+          } else {
+            // 过去的 occurrence 只能单独藏：先藏这一天，再从今天起截断后面的
+            // （weekly 一个周期只有这一天，两者合起来正好是「这个及以后」）
+            tasks.push(
+              Promise.all([
+                fire(new URLSearchParams({ id: String(ev.id), date, today })),
+                fire(new URLSearchParams({ id: String(ev.id), fromDate: today, today })),
+              ]).then((r) => r.every(Boolean)),
+            );
+          }
+          continue;
+        }
+        const q = new URLSearchParams({ id: String(ev.id), today });
+        if (ev.weekly) q.set("date", date);
+        tasks.push(fire(q));
+      }
+
+      const res = await Promise.all(tasks);
+      const failed = res.filter((ok) => !ok).length;
       clearSel();
       setVersion((v) => v + 1);
       setToast({
         text: failed
-          ? `已删 ${jobs.length - failed} 个，${failed} 个失败，请重试`
-          : `已删除 ${jobs.length} 个日程`,
+          ? `已删 ${uniq.size - failed} 个，${failed} 个失败，请重试`
+          : `已删除 ${uniq.size} 个日程`,
       });
     },
     [selItems, today, clearSel],
@@ -554,7 +629,7 @@ export default function Planner() {
         clearSel();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        void deleteSelected("day");
+        void deleteSelected("one");
       }
     };
     window.addEventListener("keydown", onKey);
@@ -874,33 +949,33 @@ export default function Planner() {
         />
       )}
 
-      {/* 框选结果：已选 N 个 → 一键删除 */}
+      {/* 框选结果：已选 N 个 → 选删除范围 */}
       {selCount > 0 && (
-        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1.5 text-xs text-zinc-200 shadow-xl shadow-black/60">
+        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1.5 text-xs text-zinc-200 shadow-xl shadow-black/60">
           <span className="tabular-nums">已选 {selCount} 个</span>
           {hasWeekly ? (
             <>
               <button
                 type="button"
-                onClick={() => void deleteSelected("day")}
-                title="非重复日程直接删；每周重复的只删这一天，其他周照旧"
-                className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
+                onClick={() => void deleteSelected("one")}
+                title="每周重复的只删这一天，其他周照旧；其他日程直接删掉"
+                className="rounded-full bg-amber-500/15 px-2.5 py-1 font-medium text-amber-300 transition-colors hover:bg-amber-500/25"
               >
-                删这天
+                仅删这一个
               </button>
               <button
                 type="button"
-                onClick={() => void deleteSelected("series")}
-                title="每周重复的从今天起整条删掉（过去保留）；非重复日程直接删"
-                className="rounded-full px-2.5 py-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                onClick={() => void deleteSelected("from")}
+                title="每周重复的从这一天起不再出现（更早的保留）；其他日程直接删掉"
+                className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
               >
-                删整个系列
+                这个及以后
               </button>
             </>
           ) : (
             <button
               type="button"
-              onClick={() => void deleteSelected("day")}
+              onClick={() => void deleteSelected("one")}
               className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
             >
               删除
@@ -916,8 +991,40 @@ export default function Planner() {
         </div>
       )}
 
+      {/* 拖拽复制的落点待选：只粘这一个地方，还是这一个及以后每周 */}
+      {paste && (
+        <div className="fixed bottom-5 left-1/2 z-[70] flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-3 py-2 text-xs text-zinc-200 shadow-xl shadow-black/60">
+          <span className="tabular-nums">粘贴到 {paste.when}</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void commitPaste(false)}
+              title="只在这个时间块放这一个"
+              className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-950 transition-opacity hover:opacity-90"
+            >
+              只这一个
+            </button>
+            <button
+              type="button"
+              onClick={() => void commitPaste(true)}
+              title={`从这天起每个${weekdayCn(paste.date)}都排上`}
+              className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25"
+            >
+              这个及以后每周
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaste(null)}
+              className="rounded-full px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              取消
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 落地回执 + 撤销 */}
-      {toast && (
+      {toast && !paste && (
         <div className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-2 text-xs text-zinc-200 shadow-xl shadow-black/60">
           <span className="tabular-nums">{toast.text}</span>
           {toast.undoId ? (
