@@ -15,6 +15,7 @@ import {
 import { coursesOnDate } from "@/lib/schedule";
 import {
   DAY_END_MIN,
+  DAY_START_MIN,
   FULL_RANGE,
   KIND_META,
   buildDay,
@@ -340,30 +341,39 @@ export default function Planner() {
   const nowVisible =
     !!today && cols.includes(today) && nowMin >= viewRange.startMin && nowMin < viewRange.endMin;
 
-  const openNew = useCallback((date: string, hour: number, title?: string) => {
+  const openNew = useCallback((date: string, startMin: number, title?: string) => {
     setPaste(null);
+    // 默认时长 1 小时；轴尾 24:00 存不进去（<input type="time"> 不接受 "24:00"），压到 23:59
+    const s = Math.max(DAY_START_MIN, Math.min(startMin, DAY_END_MIN - 2));
+    const e = Math.min(s + 60, DAY_END_MIN - 1);
     setSheet({
       mode: "new",
       date,
-      start: hourLabel(hour),
-      // 23 点这一格的结尾用 23:59：<input type="time"> 不接受 "24:00"
-      end: hour >= 23 ? "23:59" : hourLabel(hour + 1),
+      start: fromMin(s),
+      end: fromMin(e),
       title,
     });
   }, []);
 
-  /** 点空白：平时是新建日程；刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
+  /** 点空白：默认从所点整点开始；如果点在某个日程下方，默认开始时间取时间上最近的上一条日程的结束时间。
+   *  刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
   const handleBlank = useCallback(
-    (date: string, hour: number, title?: string) => {
+    (date: string, hour: number, atMin?: number) => {
       if (consumeMarqueeClick()) return;
-      openNew(date, hour, title);
+      const clickMin = atMin ?? hour * 60;
+      let prevEnd = -1;
+      for (const b of board.find((d) => d.date === date)?.blocks ?? []) {
+        const e = toMin(b.end);
+        if (!Number.isNaN(e) && e <= clickMin && e > prevEnd) prevEnd = e;
+      }
+      openNew(date, prevEnd >= 0 ? prevEnd : hour * 60);
     },
-    [consumeMarqueeClick, openNew],
+    [board, consumeMarqueeClick, openNew],
   );
   /** 拖待办落到某天某小时：打开新建弹窗，标题预填待办文字 */
   const handleDrop = useCallback(
     (date: string, hour: number, text: string) => {
-      openNew(date, hour, text);
+      openNew(date, hour * 60, text);
     },
     [openNew],
   );

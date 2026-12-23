@@ -104,7 +104,8 @@ export const DayColumn = memo(function DayColumn({
   draggingKey?: string | null;
   /** 框选选中的块（`${date}|${block.key}`）；没有选择时传 null，保住 memo */
   selectedKeys?: Set<string> | null;
-  onBlank: (date: string, hour: number, title?: string) => void;
+  /** atMin = 点击处在当天时间轴上的分钟数（用来判断点在哪条日程下方） */
+  onBlank: (date: string, hour: number, atMin?: number) => void;
   /** date = 用户点开这一块时所在的列；weekly 事件的单日例外要用真实日期 */
   onEdit: (ev: PlanEvent, date: string) => void;
   onBlockDown?: (e: ReactPointerEvent<HTMLElement>, b: DayBlock, date: string) => void;
@@ -205,7 +206,7 @@ function DropCell({
   hour: number;
   range: ViewRange;
   spanMin: number;
-  onBlank: (date: string, hour: number, title?: string) => void;
+  onBlank: (date: string, hour: number, atMin?: number) => void;
   onDrop?: (date: string, hour: number, text: string) => void;
 }) {
   const [dragOver, setDragOver] = useState(false);
@@ -217,7 +218,12 @@ function DropCell({
         dragOver ? "bg-emerald-500/25 ring-1 ring-inset ring-emerald-400/60" : "hover:bg-zinc-600/20"
       }`}
       style={{ top: `${pctTop(hour * 60, range)}%`, height: `${(60 / spanMin) * 100}%` }}
-      onClick={() => onBlank(date, hour)}
+      onClick={(e) => {
+        // 按指针在格子里的纵向位置换算分钟，供「点在某条日程下方 → 从它结束时间开始」判断
+        const r = e.currentTarget.getBoundingClientRect();
+        const frac = r.height > 0 ? Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) : 0;
+        onBlank(date, hour, hour * 60 + frac * 60);
+      }}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("text/plain")) {
           e.preventDefault();
