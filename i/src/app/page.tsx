@@ -1,82 +1,73 @@
-import Link from "next/link";
+import IosGroup, { type IosItem } from "./_components/ui/IosGroup";
 import SiteFooter from "./_components/SiteFooter";
 
-// 首页 = I 的入口：所有板块统一成完全相同的卡片尺寸与结构，6 张卡片一样大，不长短不一。
-const sections = [
+// 当日日期属于情境信息，不能固化在构建产物里
+export const dynamic = "force-dynamic";
+
+function dateLabel(): string {
+  const d = new Date();
+  const fmt = (o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", ...o }).format(d);
+  return `${fmt({ month: "long", day: "numeric" })} ${fmt({ weekday: "long" })}`;
+}
+
+const daily: IosItem[] = [
   {
     href: "/planner",
-    emoji: "🗓",
+    icon: "计",
+    tone: "blue",
     title: "今日 · 周计划",
     desc: "一周全见，点空格排日程",
   },
   {
     href: "/goal/fitness",
-    emoji: "💪",
+    icon: "练",
+    tone: "teal",
     title: "健身",
     desc: "吃练计划 · 打卡",
   },
   {
     href: "/diet",
-    emoji: "🍚",
+    icon: "食",
+    tone: "orange",
     title: "饮食",
     desc: "三餐记录 · 每周回顾",
   },
+];
+
+const growth: IosItem[] = [
   {
     href: "/write",
-    emoji: "📝",
+    icon: "写",
+    tone: "purple",
     title: "规划反思",
     desc: "每天写一点 · 每周回顾",
   },
   {
-    href: "/cards.html",
-    emoji: "🃏",
-    title: "思想卡片",
-    desc: "反思 · 浓缩 · 内化",
-  },
-  {
     href: "/me",
-    emoji: "🧭",
+    icon: "我",
+    tone: "green",
     title: "我",
     desc: "想成为的人 · 该做的 · 不该做的",
   },
 ];
 
-// 统一卡片：固定高度 + 顶部标题行（emoji + 标题 + 箭头）+ 底部说明行
-// 说明文字强制单行省略，标题单行，确保任何内容下都严格等高
-const cardCls =
-  "flex h-28 flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition-colors hover:border-zinc-600";
-
-const titleCls = "truncate text-base font-semibold";
-const descCls = "mt-0.5 truncate text-[11px] leading-5 text-zinc-500";
-
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
-      {/* 顶部标识 */}
-      <header className="flex items-baseline gap-3 px-6 pt-6 pb-1">
-        <h1 className="text-3xl font-bold tracking-tight">I</h1>
-        <p className="text-xs text-zinc-500">电子版的自己</p>
-      </header>
+    <div className="ios-screen flex min-h-screen flex-col">
+      <main className="ios-page flex-1">
+        <header>
+          <p className="ios-eyebrow">{dateLabel()}</p>
+          <h1 className="ios-large-title">I</h1>
+          <p className="ios-subtitle">电子版的自己</p>
+        </header>
 
-      <main className="flex-1 px-5 pb-10 pt-4">
-        {/* 统一网格：所有板块卡片等大，2 列（移动）/ 3 列（桌面） */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {sections.map((s) => (
-            <Link key={s.title} href={s.href} className={cardCls}>
-              <div className="flex items-start justify-between">
-                <span className="text-2xl">{s.emoji}</span>
-                <span className="text-xs text-zinc-600">→</span>
-              </div>
-              <div>
-                <h2 className={titleCls}>{s.title}</h2>
-                <p className={descCls}>{s.desc}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <IosGroup label="日常" items={daily} />
+        <IosGroup label="成长" items={growth} />
       </main>
-
-      <SiteFooter />
+      <div className="ios-page">
+        <SiteFooter />
+      </div>
     </div>
   );
 }
