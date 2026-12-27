@@ -17,6 +17,10 @@ const PUBLIC_PATHS = new Set([
 export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
+  // 临时开关：环境变量 AUTH_OPEN=1 时关闭整站密码门（审核/调试期间用）
+  // 审核完删掉这个变量或改成 0，重新部署即恢复登录墙
+  if (process.env.AUTH_OPEN === "1") return NextResponse.next();
+
   if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
   // 首页公开：访客能看到完整首页 + 底部备案号；点进任何板块才要求登录
   if (pathname === "/") return NextResponse.next();
