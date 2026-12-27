@@ -13,8 +13,8 @@ import {
   type UndoCapture,
 } from "./db.ts";
 
-/** 最多保留多少步可撤销 */
-export const UNDO_LIMIT = 50;
+/** 只保留最近 1 步可撤销（单步撤销，不再做全局多步整表快照） */
+export const UNDO_LIMIT = 1;
 /** 撤销记录总占用上限（字节）：meal_logs 带 base64 图片，快照可能很大，超了就丢最旧的几步 */
 const KEEP_BYTES = 8 * 1024 * 1024;
 
@@ -126,6 +126,16 @@ async function saveUndo(
     group,
   );
   // 只留最近 UNDO_LIMIT 步，且总大小不超过 KEEP_BYTES（至少留最新 1 条）
+  // 安全阀：恢复接口还没跑过（recover_backup 表不存在）时，一条旧快照都不许删，
+  // 否则会把用来找回日程的历史快照清掉。
+  let canCleanup = false;
+  try {
+    await dbAll("SELECT id FROM recover_backup LIMIT 1");
+    canCleanup = true;
+  } catch {
+    canCleanup = false;
+  }
+  if (!canCleanup) return;
   const rows = await dbAll<{ id: number; len: number }>(
     "SELECT id, LENGTH(payload) AS len FROM undo_log ORDER BY id DESC",
   );

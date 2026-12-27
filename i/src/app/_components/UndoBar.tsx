@@ -8,7 +8,7 @@ import {
   undoNow,
 } from "@/lib/undoClient";
 
-// 全局撤销条：右下角「↶ 撤销「修改日程」」，Ctrl/⌘+Z 同效。
+// 单步撤销条：右下角「↶ 撤销「修改日程」」，Ctrl/⌘+Z 同效。只保留最近一步。
 // 没东西可撤时整条隐藏；撤销成功后弹一条小提示。
 export default function UndoBar() {
   const status = useSyncExternalStore(subscribeUndo, getUndoStatus, getUndoStatus);
@@ -44,11 +44,7 @@ export default function UndoBar() {
     try {
       const r = await undoNow();
       if (r.ok) {
-        showToast(
-          r.remaining > 0
-            ? `已撤销「${r.label}」，还能再撤 ${r.remaining} 步`
-            : `已撤销「${r.label}」`,
-        );
+        showToast(`已撤销「${r.label}」`);
       } else {
         showToast(r.error, true);
       }

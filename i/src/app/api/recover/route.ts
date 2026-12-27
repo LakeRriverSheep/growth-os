@@ -144,7 +144,24 @@ async function doRecover(targetId?: number) {
     const rows = await dbAll<UndoRow>(
       "SELECT id, label, created_at, payload FROM undo_log ORDER BY id DESC",
     );
-    const best = pickBest(rows, targetId);
+    let best = pickBest(rows, targetId);
+    // undo_log 万一已被清理：回退到 recover_backup 里的永久快照备份
+    if (targetId === undefined && (!best || parsePayload(best.payload).events.length === 0)) {
+      try {
+        const bk = await dbAll<{ payload: string }>(
+          "SELECT payload FROM recover_backup ORDER BY id DESC LIMIT 20",
+        );
+        for (const r of bk) {
+          const p = JSON.parse(r.payload) as { kind?: string; payload?: string };
+          if (p.kind === "snapshot" && p.payload && parsePayload(p.payload).events.length > 0) {
+            best = { id: 0, label: "永久备份快照", created_at: "", payload: p.payload };
+            break;
+          }
+        }
+      } catch {
+        // 备份表不存在就算了
+      }
+    }
     if (!best) return NextResponse.json({ ok: false, error: "没找到可用快照" }, { status: 400 });
 
     const { tables, events, overrides } = parsePayload(best.payload);
@@ -152,7 +169,7 @@ async function doRecover(targetId?: number) {
       return NextResponse.json({ ok: false, error: "该快照里 events 为空，无法恢复" }, { status: 400 });
     }
 
-    // 1. 备份当前 events + event_overrides 到 recover_backup 表（可回滚）
+    // 1. 备份到 recover_backup 表：① 当前现场（可回滚）② 最佳快照本体（永久保险，undo_log 清了也能再恢复）
     const curEvents = await dbAll<Row>("SELECT * FROM events");
     const curOverrides = await dbAll<Row>("SELECT * FROM event_overrides");
     await dbRun(
@@ -160,7 +177,11 @@ async function doRecover(targetId?: number) {
     );
     await dbRun(
       "INSERT INTO recover_backup (payload) VALUES (?)",
-      JSON.stringify({ events: curEvents, overrides: curOverrides }, replacer),
+      JSON.stringify({ kind: "pre", events: curEvents, overrides: curOverrides }, replacer),
+    );
+    await dbRun(
+      "INSERT INTO recover_backup (payload) VALUES (?)",
+      JSON.stringify({ kind: "snapshot", payload: best.payload }),
     );
 
     // 2. 还原 events（保留原始 id，overrides 才能对得上）
@@ -207,6 +228,9 @@ async function doRecover(targetId?: number) {
       }
       overridesResult = `已恢复 ${oi} 条`;
     }
+
+    // 4. 旧快照已完成使命，清掉：避免「单步撤销」误把数据撤回到 12/27 的旧状态
+    await dbRun("DELETE FROM undo_log");
 
     const nowEvents = await dbGet<{ c: number }>("SELECT COUNT(*) AS c FROM events");
     const nowOverrides = await dbGet<{ c: number }>("SELECT COUNT(*) AS c FROM event_overrides");
