@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-// 全站统一页头：返回固定在左上，标题跟随，右侧可挂操作
+// 全站统一页头（Apple HIG · 大标题导航栏 + regular 玻璃材质）
+// 返回按钮 44pt 触控目标；焦点环由全局 :focus-visible 提供
 export default function PageHeader({
   title,
   sub,
   backHref = "/",
-  backLabel = "← 返回",
+  backLabel = "返回",
   right,
 }: {
   title: string;
@@ -16,16 +17,26 @@ export default function PageHeader({
   right?: ReactNode;
 }) {
   return (
-    <header className="flex items-center gap-4 border-b border-zinc-900 px-6 py-4">
-      <Link
-        href={backHref}
-        className="shrink-0 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
-      >
-        {backLabel}
-      </Link>
-      <h1 className="shrink-0 text-lg font-semibold">{title}</h1>
-      {sub && <span className="hidden min-w-0 truncate text-xs text-zinc-500 sm:inline">{sub}</span>}
-      {right && <div className="ml-auto flex shrink-0 items-center gap-3">{right}</div>}
+    <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/70 backdrop-blur-2xl">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
+        <Link
+          href={backHref}
+          aria-label={backLabel}
+          className="flex h-11 shrink-0 items-center gap-1 rounded-xl px-3 text-[15px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
+        >
+          <span aria-hidden="true" className="text-xl leading-none">
+            ‹
+          </span>
+          <span className="hidden sm:inline">{backLabel}</span>
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
+            {title}
+          </h1>
+          {sub && <div className="truncate text-[13px] text-zinc-500">{sub}</div>}
+        </div>
+        {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
+      </div>
     </header>
   );
 }

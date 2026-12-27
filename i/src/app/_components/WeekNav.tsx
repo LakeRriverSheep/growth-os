@@ -19,7 +19,7 @@ export default function WeekNav({
         type="button"
         onClick={() => onShift(-1)}
         aria-label="上一周"
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+        className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
       >
         ‹
       </button>
@@ -27,7 +27,7 @@ export default function WeekNav({
         type="button"
         onClick={onToday}
         title={isThisWeek ? undefined : "回到本周"}
-        className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-zinc-800/60"
+        className="flex h-11 items-center gap-1.5 rounded-xl px-2.5 transition-colors hover:bg-zinc-800/60"
       >
         <span className="text-xs font-semibold tabular-nums">
           {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
@@ -40,7 +40,7 @@ export default function WeekNav({
         type="button"
         onClick={() => onShift(1)}
         aria-label="下一周"
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+        className="flex h-11 w-11 items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
       >
         ›
       </button>

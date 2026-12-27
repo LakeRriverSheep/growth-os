@@ -83,7 +83,7 @@ export default function UndoBar() {
           className={`pointer-events-auto max-w-[80vw] rounded-xl border px-3 py-2 text-xs shadow-lg shadow-black/40 backdrop-blur ${
             toast.err
               ? "border-red-500/40 bg-red-950/85 text-red-200"
-              : "border-emerald-500/30 bg-zinc-900/90 text-zinc-100"
+              : "border-emerald-500/30 bg-[#1c1c1e]/95 text-zinc-100 backdrop-blur-2xl"
           }`}
         >
           {toast.text}
@@ -95,7 +95,7 @@ export default function UndoBar() {
           onClick={() => void runUndo()}
           disabled={busy}
           title="撤销上一步（Ctrl / ⌘ + Z）"
-          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-zinc-700 bg-zinc-900/90 px-3.5 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40 backdrop-blur transition-colors hover:border-zinc-500 hover:bg-zinc-800 disabled:opacity-60"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 px-3.5 py-2.5 text-xs text-zinc-200 shadow-lg shadow-black/40 backdrop-blur-2xl transition-colors hover:border-white/20 hover:bg-[#2c2c2e] disabled:opacity-60"
         >
           <span aria-hidden className="text-sm leading-none">↶</span>
           <span className="max-w-[13rem] truncate">

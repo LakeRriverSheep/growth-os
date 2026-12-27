@@ -6,6 +6,7 @@ import type { Action, Identity, IdentityNote, ProfileGroup } from "@/lib/identit
 import { IDENTITY_DEFAULT } from "@/lib/identity";
 import { UNDO_EVENT } from "@/lib/undoClient";
 import DailyGoals from "./DailyGoals";
+import CardsSection from "./CardsSection";
 
 // 终版卡 · 我
 // 结构：身份宣言 → 想成为 / 不想成为 / 为什么 / 该做什么 / 不该做什么 / 规则 / 金句 / 打卡 / 四问 / 每日目标
@@ -22,6 +23,7 @@ const NAV = [
   { id: "checkin", label: "打卡" },
   { id: "questions", label: "每日四问" },
   { id: "goals", label: "每日目标" },
+  { id: "cards", label: "思想卡片" },
 ];
 
 const inputCls =
@@ -811,6 +813,10 @@ export default function IdentityView() {
           {/* 10 每日目标 */}
           <Section id="goals" no="10" title="每日目标" sub="身份层落到今天：每天要做的行为、长期要建的能力">
             <DailyGoals />
+          </Section>
+          {/* 11 思想卡片（原 /cards.html 内容并入，只读） */}
+          <Section id="cards" no="11" title="思想卡片" sub="反思 · 规则 · 思想 · 一句话，与旧卡片库同源">
+            <CardsSection />
           </Section>
         </main>
       </div>

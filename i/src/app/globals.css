@@ -38,6 +38,80 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-apple);
   --font-mono: var(--font-mono-apple);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+}
+
+/* ── 语义 Token 换肤 ───────────────────────────────────────
+   参考 shadcn/ui 的「语义对 + @theme inline」与 Radix Themes 12 阶灰：
+   在这里覆盖 Tailwind 默认调色板，业务组件无需改一行即全站统一。
+   暗色用深灰分层（非纯黑），层级提升时提亮；强调色降饱和以过 4.5:1。 */
+@theme {
+  --color-zinc-50: #f5f5f7;
+  --color-zinc-100: #f2f2f7;
+  --color-zinc-200: #e5e5ea;
+  --color-zinc-300: #d1d1d6;
+  --color-zinc-400: #aeaeb2;
+  --color-zinc-500: #8e8e93;
+  --color-zinc-600: #636366;
+  --color-zinc-700: #3a3a3c;
+  --color-zinc-800: #2c2c2e;
+  --color-zinc-900: #1c1c1e;
+  --color-zinc-950: #000000;
+
+  --color-emerald-50: #e8f9ec;
+  --color-emerald-100: #d3f5dc;
+  --color-emerald-300: #6de49a;
+  --color-emerald-400: #30d158;
+  --color-emerald-500: #32d74b;
+  --color-emerald-800: #0d5540;
+  --color-emerald-900: #0a3f2e;
+  --color-emerald-950: #06301f;
+
+  --color-green-400: #30d158;
+  --color-amber-50: #fff6d8;
+  --color-amber-300: #ffd970;
+  --color-amber-400: #ffd60a;
+  --color-amber-500: #ffcc00;
+  --color-amber-950: #3e2c08;
+
+  --color-orange-50: #ffefd9;
+  --color-orange-300: #ffc25c;
+  --color-orange-400: #ff9f0a;
+  --color-orange-500: #ff9500;
+  --color-orange-950: #3d2206;
+
+  --color-red-50: #ffe6e4;
+  --color-red-200: #ffb3ad;
+  --color-red-300: #ff8a80;
+  --color-red-400: #ff453a;
+  --color-red-500: #ff3b30;
+  --color-red-950: #3a0d0a;
+
+  --color-rose-50: #ffe8ee;
+  --color-rose-300: #ff8fa8;
+  --color-rose-400: #ff375f;
+  --color-rose-950: #4a1226;
+
+  --color-pink-50: #ffe8ee;
+  --color-pink-400: #ff6482;
+
+  --color-sky-50: #e3f2ff;
+  --color-sky-300: #7cc4ff;
+  --color-sky-400: #0a84ff;
+  --color-sky-500: #007aff;
+
+  --color-indigo-50: #e9e8ff;
+  --color-indigo-400: #5e5ce6;
+
+  --color-purple-50: #f2e8ff;
+  --color-purple-400: #bf5af2;
+
+  --color-cyan-300: #40c8e0;
+  --color-cyan-950: #0a3d4a;
+  --color-teal-400: #40c8e0;
 }
 
 body {
@@ -46,6 +120,82 @@ body {
   font-family: var(--font-apple);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  color-scheme: dark;
+  /* 固定标签栏不遮挡键盘焦点（WCAG 2.4.11） */
+  scroll-padding-bottom: 84px;
+}
+
+/* ── 全局交互基线（对齐 WCAG 2.2 AA / APG） ────────────────── */
+:focus-visible {
+  outline: 2px solid var(--ios-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+button,
+a,
+[role="button"],
+summary,
+select {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+::selection {
+  background: rgba(10, 132, 255, 0.35);
+  color: #fff;
+}
+input,
+textarea,
+select {
+  font-family: inherit;
+  color-scheme: dark;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--ios-3rd);
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ios-label);
+  -webkit-box-shadow: 0 0 0 1000px var(--ios-card-2) inset;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ios-fill) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ios-fill);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 减弱动效：按 Apple HIG / Motion 规范「减少而非清零」——
+   去掉位移与缩放，保留解释性反馈（透明度、颜色） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 120ms !important;
+  }
 }
 
 /* ── 基础组件：大标题 ─────────────────────────────────────── */

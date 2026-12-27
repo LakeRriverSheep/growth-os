@@ -10,8 +10,8 @@ export default function LoginPage() {
     <div className="flex min-h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
       <div className="flex flex-1 flex-col items-center justify-center px-6">
         <div className="w-full max-w-xs">
-          <h1 className="mb-1 text-center text-3xl font-bold tracking-tight">I</h1>
-          <p className="mb-6 text-center text-xs text-zinc-500">电子版的自己</p>
+          <h1 className="mb-1 text-center text-[34px] font-bold tracking-[-0.03em]">I</h1>
+          <p className="mb-8 text-center text-[15px] text-zinc-500">电子版的自己</p>
           {configured ? (
             <LoginForm />
           ) : (

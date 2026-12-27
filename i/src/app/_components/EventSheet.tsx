@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fromMin, monthDayCn, toMin, weekdayCn } from "@/lib/date";
 import { KIND_LIST, KIND_META, type EventKind, type PlanEvent } from "@/lib/planner";
 
@@ -169,6 +169,42 @@ export default function EventSheet({
   const timeInput =
     "rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-600 [color-scheme:dark]";
 
+  // APG Dialog：Esc 关闭、Tab 焦点陷阱、关闭后焦点归还触发器
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const nodes = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((n) => n.offsetParent !== null);
+      if (!nodes.length) return;
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, []);
+
   const saveLabel =
     isWeeklySrc && (isPast || (weekly && scopeMode === "day")) ? "保存这一天" : "保存";
 
@@ -178,9 +214,15 @@ export default function EventSheet({
       onClick={onClose}
     >
       <div
-        className="w-full rounded-t-2xl border border-zinc-800 bg-zinc-900 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:w-[400px] md:rounded-2xl"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={state.mode === "new" ? "新建日程" : "编辑日程"}
+        className="flex w-full flex-col rounded-t-2xl border border-zinc-800 bg-zinc-900 md:min-h-[460px] md:w-[780px] md:flex-row md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* 左栏：标题 / 时间 / 分类 / 重复 / 范围 / 按钮 */}
+        <div className="min-w-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
         <input
           autoFocus
           value={title}
@@ -224,13 +266,6 @@ export default function EventSheet({
             </button>
           ))}
         </div>
-
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="备注（地点、要点、具体做法…可留空）"
-          className="mt-3 min-h-[120px] w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm leading-6 text-zinc-300 outline-none placeholder:text-zinc-600 focus:border-zinc-600"
-        />
 
         <label
           className={`mt-3 flex select-none items-center gap-2 text-xs text-zinc-400 ${
@@ -373,6 +408,21 @@ export default function EventSheet({
               {saveLabel}
             </button>
           )}
+        </div>
+        </div>
+
+        {/* 右栏：备注（大块区域） */}
+        <div className="flex min-h-0 flex-col border-t border-zinc-800 md:w-[340px] md:border-l md:border-t-0">
+          <div className="flex items-center justify-between px-4 pb-1 pt-3">
+            <span className="text-xs font-medium text-zinc-400">备注</span>
+            <span className="text-[11px] text-zinc-600">可留空</span>
+          </div>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="地点、要点、具体做法…"
+            className="min-h-[150px] w-full flex-1 resize-none bg-transparent px-4 py-2 text-sm leading-6 text-zinc-300 outline-none placeholder:text-zinc-700 md:min-h-0"
+          />
         </div>
       </div>
     </div>

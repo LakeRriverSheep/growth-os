@@ -974,7 +974,7 @@ export default function Planner() {
 
       {/* 框选结果：已选 N 个 → 选删除范围 */}
       {selCount > 0 && (
-        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1.5 text-xs text-zinc-200 shadow-xl shadow-black/60">
+        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-1.5 text-xs text-zinc-200 shadow-lg shadow-black/40">
           <span className="tabular-nums">已选 {selCount} 个</span>
           {hasWeekly ? (
             <>
@@ -1016,7 +1016,7 @@ export default function Planner() {
 
       {/* 拖拽复制的落点待选：只粘这一个地方，还是这一个及以后每周 */}
       {paste && (
-        <div className="fixed bottom-5 left-1/2 z-[70] flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-zinc-700 bg-zinc-900/95 px-3 py-2 text-xs text-zinc-200 shadow-xl shadow-black/60">
+        <div className="fixed bottom-5 left-1/2 z-[70] flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40">
           <span className="tabular-nums">粘贴到 {paste.when}</span>
           <div className="flex items-center gap-1.5">
             <button
@@ -1048,7 +1048,7 @@ export default function Planner() {
 
       {/* 落地回执 + 撤销 */}
       {toast && !paste && (
-        <div className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-2 text-xs text-zinc-200 shadow-xl shadow-black/60">
+        <div className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-4 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40">
           <span className="tabular-nums">{toast.text}</span>
           {toast.undoId ? (
             <button
