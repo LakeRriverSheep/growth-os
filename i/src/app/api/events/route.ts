@@ -89,7 +89,7 @@ function readEvent(body: Record<string, unknown>): Clean | null {
     end: fromMin(e),
     title,
     kind: isKind(body.kind) ? body.kind : "life",
-    note: strField(body.note, 200).trim(),
+    note: strField(body.note, 2000).trim(),
     weekly: body.weekly ? 1 : 0,
   };
 }

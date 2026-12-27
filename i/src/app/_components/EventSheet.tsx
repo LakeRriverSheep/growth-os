@@ -225,11 +225,11 @@ export default function EventSheet({
           ))}
         </div>
 
-        <input
+        <textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="备注（地点、要点…可留空）"
-          className="mt-3 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 outline-none placeholder:text-zinc-600 focus:border-zinc-600"
+          placeholder="备注（地点、要点、具体做法…可留空）"
+          className="mt-3 min-h-[120px] w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm leading-6 text-zinc-300 outline-none placeholder:text-zinc-600 focus:border-zinc-600"
         />
 
         <label
