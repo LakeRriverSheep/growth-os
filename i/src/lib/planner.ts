@@ -3,12 +3,29 @@
 
 import { addDays, fromMin, toMin, weekdayCn } from "./date.ts";
 
-export type EventKind = "class" | "train" | "study" | "life";
+export type EventKind =
+  | "class"
+  | "train"
+  | "study"
+  | "meal"
+  | "work"
+  | "sleep"
+  | "fun"
+  | "life";
 
-export const KIND_LIST: EventKind[] = ["class", "train", "study", "life"];
+export const KIND_LIST: EventKind[] = [
+  "class",
+  "train",
+  "study",
+  "meal",
+  "work",
+  "sleep",
+  "fun",
+  "life",
+];
 
 /**
- * 四个分类的配色。日程块走「实心色块」而不是半透明淡底：
+ * 八个分类的配色。日程块走「实心色块」而不是半透明淡底：
  * 15% 透明的底在纯黑上几乎看不出边界，而且网格线会直接穿透块内部。
  * 实心填充 + 四周 1px 描边 + 左侧 4px 主色条，边界在任何背景上都立得住。
  */
@@ -46,6 +63,34 @@ export const KIND_META: Record<
     soft: "border-amber-400/70 bg-[#3e2c08] text-amber-50",
     bg: "bg-[#3e2c08] hover:bg-[#543b0b]",
     edge: "border-amber-400/40",
+  },
+  meal: {
+    label: "饮食",
+    dot: "bg-orange-400",
+    soft: "border-orange-400/70 bg-[#3d2206] text-orange-50",
+    bg: "bg-[#3d2206] hover:bg-[#522e08]",
+    edge: "border-orange-400/40",
+  },
+  work: {
+    label: "事业",
+    dot: "bg-rose-400",
+    soft: "border-rose-400/70 bg-[#4a1226] text-rose-50",
+    bg: "bg-[#4a1226] hover:bg-[#5c1730]",
+    edge: "border-rose-400/40",
+  },
+  sleep: {
+    label: "睡眠",
+    dot: "bg-indigo-400",
+    soft: "border-indigo-400/70 bg-[#1e1b4b] text-indigo-50",
+    bg: "bg-[#1e1b4b] hover:bg-[#262263]",
+    edge: "border-indigo-400/40",
+  },
+  fun: {
+    label: "娱乐",
+    dot: "bg-pink-400",
+    soft: "border-pink-400/70 bg-[#4a1030] text-pink-50",
+    bg: "bg-[#4a1030] hover:bg-[#5c1440]",
+    edge: "border-pink-400/40",
   },
   life: {
     label: "生活",

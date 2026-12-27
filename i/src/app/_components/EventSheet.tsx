@@ -208,7 +208,7 @@ export default function EventSheet({
           </span>
         </div>
 
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {KIND_LIST.map((k) => (
             <button
               key={k}
