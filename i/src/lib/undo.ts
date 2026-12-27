@@ -166,11 +166,12 @@ export async function undoLast(): Promise<UndoResult> {
     return { ok: false, error: "这条撤销记录已损坏，已跳过" };
   }
 
-  try {
-    for (const [table, rows] of Object.entries(tables)) {
-      if (table === "undo_log" || !IDENT_RE.test(table)) continue;
-      await dbRun(`DELETE FROM ${table}`);
-      for (const r of rows) {
+  /** 把一张表还原为 rows（先清空再插回）。
+   *  还原前先备份「当前现场」，一旦插回失败就回滚现场——绝不能让表变成空表。 */
+  async function restoreTable(table: string, rows: Row[]): Promise<void> {
+    const before = await dbAll<Row>(`SELECT * FROM ${table}`);
+    const insertRows = async (list: Row[]) => {
+      for (const r of list) {
         const cols = Object.keys(r).filter((c) => IDENT_RE.test(c));
         if (!cols.length) continue;
         const vals: (string | number | null)[] = cols.map((c) => {
@@ -186,6 +187,22 @@ export async function undoLast(): Promise<UndoResult> {
           ...vals,
         );
       }
+    };
+    await dbRun(`DELETE FROM ${table}`);
+    try {
+      await insertRows(rows);
+    } catch (e) {
+      // 插回失败：用「撤销前现场」把表原样恢复，避免数据被清空
+      await dbRun(`DELETE FROM ${table}`);
+      await insertRows(before);
+      throw e;
+    }
+  }
+
+  try {
+    for (const [table, rows] of Object.entries(tables)) {
+      if (table === "undo_log" || !IDENT_RE.test(table)) continue;
+      await restoreTable(table, rows);
     }
   } catch {
     return { ok: false, error: "撤销失败，数据可能只恢复了一半，请刷新后再试" };
