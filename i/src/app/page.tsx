@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SiteFooter from "./_components/SiteFooter";
 
 // 首页 = I 的入口：所有板块统一成完全相同的卡片尺寸与结构，6 张卡片一样大，不长短不一。
 const sections = [
@@ -75,16 +76,7 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="px-5 pb-5 pt-2 text-center text-[11px] leading-5 text-zinc-600">
-        <a
-          href="https://beian.miit.gov.cn/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition-colors hover:text-zinc-400"
-        >
-          湘ICP备2026064534号
-        </a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

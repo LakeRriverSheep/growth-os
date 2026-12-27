@@ -18,6 +18,8 @@ export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
   if (PUBLIC_PATHS.has(pathname)) return NextResponse.next();
+  // 首页公开：访客能看到完整首页 + 底部备案号；点进任何板块才要求登录
+  if (pathname === "/") return NextResponse.next();
   if (pathname.startsWith("/_next/") || pathname.startsWith("/icons/")) {
     return NextResponse.next();
   }
