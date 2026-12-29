@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
 import BackButton from "@/app/_components/ui/BackButton";
 import type { Action, Identity, IdentityNote, ProfileGroup } from "@/lib/identity";
@@ -59,7 +59,9 @@ function Section({
   return (
     <section
       id={id}
-      className="scroll-mt-20 rounded-[28px] border border-white/[0.07] bg-[#1c1c1e] p-6 sm:p-8"
+      // 手机端每个身份维度是一张占满内容宽的横滑模块（px-5 左右各 20px → 100vw-2.5rem），
+      // snap-start 把它完整吸附到左边；≥sm 恢复原来的纵向堆叠与自动宽度。
+      className="w-[calc(100vw-2.5rem)] shrink-0 snap-start scroll-mt-20 rounded-[28px] border border-white/[0.07] bg-[#1c1c1e] p-6 sm:w-auto sm:p-8"
     >
       <div className="mb-5 flex items-baseline gap-3">
         <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-zinc-600">
@@ -374,6 +376,33 @@ export default function IdentityView() {
   const [saved, setSaved] = useState(false);
   const [snapshot, setSnapshot] = useState<Identity | null>(null);
 
+  /** 手机横滑的当前模块指示：只读 scrollLeft 算下标，绝不写 scrollLeft（会打断惯性吸附） */
+  const mainRef = useRef<HTMLElement>(null);
+  const [moduleIdx, setModuleIdx] = useState(0);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (window.matchMedia("(min-width: 640px)").matches) return;
+        const first = el.querySelector<HTMLElement>(":scope > section");
+        if (!first) return;
+        const step = first.getBoundingClientRect().width + 16; // gap-4
+        if (step <= 0) return;
+        const i = Math.max(0, Math.min(NAV.length - 1, Math.round(el.scrollLeft / step)));
+        setModuleIdx((prev) => (prev === i ? prev : i));
+      });
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   const load = useCallback(() => {
     fetch("/api/identity")
       .then((r) => (r.ok ? r.json() : null))
@@ -541,6 +570,28 @@ export default function IdentityView() {
         </div>
       </div>
 
+      {/* 手机横滑时标明「现在看的是第几个模块」，桌面竖排有左侧目录，不需要 */}
+      <div className="mx-auto max-w-6xl px-5 sm:hidden">
+        <div className="flex items-center gap-3 pb-3">
+          <span className="text-[12px] font-semibold tabular-nums text-[#0a84ff]">
+            {String(moduleIdx + 1).padStart(2, "0")} / {String(NAV.length).padStart(2, "0")}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-400">
+            {NAV[moduleIdx]?.label}
+          </span>
+          <div className="flex shrink-0 gap-1">
+            {NAV.map((n, i) => (
+              <span
+                key={n.id}
+                className={`h-1 w-2 rounded-full transition-colors ${
+                  i === moduleIdx ? "bg-[#0a84ff]" : "bg-white/15"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div className="mx-auto grid max-w-6xl gap-8 px-5 pb-24 lg:grid-cols-[150px_minmax(0,1fr)]">
         {/* 目录（桌面） */}
         <aside className="hidden lg:block">
@@ -557,7 +608,11 @@ export default function IdentityView() {
           </nav>
         </aside>
 
-        <main className="min-w-0 space-y-5">
+        <main
+          ref={mainRef}
+          // 手机：11 个身份维度横向排列、按模块吸附；≥sm 恢复原来的纵向堆叠与目录锚点
+          className="flex min-w-0 snap-x snap-mandatory gap-4 overflow-x-auto pb-4 sm:block sm:snap-none sm:space-y-5 sm:overflow-visible sm:pb-0"
+        >
           {/* 01 想成为 */}
           <Section id="become" no="01" title="我想成为什么样的人" sub="身份画像：身体 · 技能 · 性格 · 目标">
             {editing ? (
