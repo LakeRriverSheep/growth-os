@@ -368,22 +368,27 @@ test("常用动作排序：练得多的在前，其次按热度；无统计时�
   );
 });
 
-test("组折叠：连续的相同重量次数合成一组，不同/不相邻的不合并", () => {
+test("组折叠：相同重量次数合成一组（不相邻也合并），indices 保留真实下标", () => {
   const rows = [
     { weight: "10", reps: "10" },
     { weight: "10", reps: "10" },
     { weight: "10", reps: "10" },
     { weight: "5", reps: "10" },
     { weight: "5", reps: "10" },
-    { weight: "10", reps: "10" }, // 和前面 10kg 不相邻，单独一组
+    { weight: "10", reps: "10" }, // 和前面 10kg 不相邻，仍归到同一组
   ];
   const groups = groupSameSets(rows);
   assert.deepEqual(
-    groups.map((g) => ({ weight: g.weight, reps: g.reps, count: g.rows.length, start: g.start })),
+    groups.map((g) => ({
+      weight: g.weight,
+      reps: g.reps,
+      count: g.rows.length,
+      start: g.start,
+      indices: g.indices,
+    })),
     [
-      { weight: "10", reps: "10", count: 3, start: 0 },
-      { weight: "5", reps: "10", count: 2, start: 3 },
-      { weight: "10", reps: "10", count: 1, start: 5 },
+      { weight: "10", reps: "10", count: 4, start: 0, indices: [0, 1, 2, 5] },
+      { weight: "5", reps: "10", count: 2, start: 3, indices: [3, 4] },
     ],
   );
 });

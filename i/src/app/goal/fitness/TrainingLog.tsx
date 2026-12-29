@@ -33,11 +33,11 @@ type SetRow = {
 /**
  * 所有行（列头 / 单组行 / 折叠行）必须共用同一套列宽模板。
  * 之前折叠行末列用 auto，和单组行的 32px 不一样，1fr 分到的宽度就不同，
- * 「次数」列的左边缘自然对不齐。末列固定 40px：单组行放删除、折叠行放「按本行加一组」。
+ * 「次数」列的左边缘自然对不齐。末列固定 72px：每行都放「按本行加一组」+「删除」，不再二选一。
  */
-const SET_GRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_40px]";
-const SET_GRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)_40px]";
-/** 折叠行前三列合成一个可点开的按钮，子网格扣除末列 40px 后与主网格严格同宽 */
+const SET_GRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_72px]";
+const SET_GRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)_72px]";
+/** 折叠行前三列合成一个可点开的按钮，子网格扣除末列后与主网格严格同宽 */
 const SET_SUBGRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)]";
 const SET_SUBGRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)]";
 
@@ -45,6 +45,20 @@ const SET_SUBGRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)]";
 let tempIdSeq = 0;
 function makeTempIds(n: number): number[] {
   return Array.from({ length: n }, () => --tempIdSeq);
+}
+
+/** 真实组号的紧凑显示：连续段 1-3，不连续 4,8-9（下标 0-based → 显示 1-based） */
+function formatIndices(indices: number[]): string {
+  const nums = indices.map((i) => i + 1).sort((a, b) => a - b);
+  const parts: string[] = [];
+  let s = 0;
+  for (let i = 1; i <= nums.length; i++) {
+    if (i === nums.length || nums[i] !== nums[i - 1] + 1) {
+      parts.push(i - 1 === s ? String(nums[s]) : `${nums[s]}-${nums[i - 1]}`);
+      s = i;
+    }
+  }
+  return parts.join(",");
 }
 
 export default function TrainingLog() {
@@ -291,13 +305,18 @@ export default function TrainingLog() {
       return;
     }
 
-    // 减少：从尾部删掉多出来的组（同一个撤销组，按一次 Ctrl+Z 整步还原）
-    const drop = list.slice(want);
-    const dropIds = drop.map((r) => r.id);
-    setRows((prev) => prev.filter((r) => !dropIds.includes(r.id)));
-    if (hint && dropIds.includes(hint.rowId)) setHint(null);
+    // 减少：从尾部删掉多出来的组（与折叠行删整组共用同一套逻辑）
+    await removeGroup(list.slice(want));
+  }
+
+  /** 删一组或多组：同一个撤销组，按一次 Ctrl+Z 整步还原 */
+  async function removeGroup(drop: SetRow[]) {
+    const ids = drop.map((r) => r.id);
+    if (!ids.length) return;
+    setRows((prev) => prev.filter((r) => !ids.includes(r.id)));
+    if (hint && ids.includes(hint.rowId)) setHint(null);
     const group = newUndoGroup();
-    for (const id of dropIds) {
+    for (const id of ids) {
       await fetch(`/api/exercise-sets?id=${id}`, {
         method: "DELETE",
         headers: { "X-Undo-Group": group },
@@ -347,14 +366,25 @@ export default function TrainingLog() {
           <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
           <NumInput value={r.weight} onCommit={(v) => commitSet(r, { weight: v })} />
           {!cardio && <NumInput value={r.reps} onCommit={(v) => commitSet(r, { reps: v })} />}
-          <button
-            type="button"
-            onClick={() => void removeSet(r.id)}
-            aria-label="删掉这一组"
-            className="mx-auto flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
-          >
-            ×
-          </button>
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => void appendSets(r.date, name, r.weight, r.reps, 1)}
+              aria-label={`按 ${r.weight} ${r.reps} 再加一组`}
+              title="按这一行的数据加一组"
+              className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              onClick={() => void removeSet(r.id)}
+              aria-label="删掉这一组"
+              className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
+            >
+              ×
+            </button>
+          </div>
         </div>
 
         {hint?.rowId === r.id && (
@@ -530,7 +560,7 @@ export default function TrainingLog() {
                               const key = `${name}:${g.rows[0].id}`;
                               const open = openGroups[key] === true;
                               if (g.rows.length === 1) {
-                                return renderSetRow(g.rows[0], g.start, name);
+                                return renderSetRow(g.rows[0], g.indices[0], name);
                               }
                               const badge = (
                                 <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
@@ -539,7 +569,7 @@ export default function TrainingLog() {
                               );
                               return (
                                 <div key={key}>
-                                  {/* 完全一样的连续组收成一行：显示「1-3 / 15kg / 10 / ×3」，点开才逐组编辑。
+                                  {/* 参数完全一样的组收成一行（不要求相邻）：显示「1-3,8 / 10kg / 10 / ×4」，点开才逐组编辑。
                                       外层与主网格同模板；前三列合成一个展开按钮，子网格扣除末列后严格对齐。 */}
                                   <div
                                     className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 transition-colors hover:bg-zinc-900/60 ${
@@ -558,8 +588,8 @@ export default function TrainingLog() {
                                           : `col-span-3 ${SET_SUBGRID}`
                                       }`}
                                     >
-                                      <span className="text-[11px] tabular-nums text-zinc-500">
-                                        {g.start + 1}-{g.start + g.rows.length}
+                                      <span className="truncate text-[11px] tabular-nums text-zinc-500">
+                                        {formatIndices(g.indices)}
                                       </span>
                                       <span className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-sm tabular-nums text-zinc-200">
                                         <span className="truncate">{weightDisplay(name, g.weight)}</span>
@@ -572,20 +602,31 @@ export default function TrainingLog() {
                                         </span>
                                       )}
                                     </button>
-                                    {/* 按这一行的数据直接再加一组，不复制最下面那组 */}
-                                    <button
-                                      type="button"
-                                      onClick={() => void appendSets(d, name, g.weight, g.reps, 1)}
-                                      aria-label={`按 ${weightDisplay(name, g.weight)} ${g.reps} 再加一组`}
-                                      title="按这一行的数据加一组"
-                                      className="mx-auto flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
-                                    >
-                                      ＋
-                                    </button>
+                                    <div className="flex items-center justify-end gap-1">
+                                      {/* 按这一组的数据直接再加一组；因为按参数归组，会自动并进这一组 */}
+                                      <button
+                                        type="button"
+                                        onClick={() => void appendSets(d, name, g.weight, g.reps, 1)}
+                                        aria-label={`按 ${weightDisplay(name, g.weight)} ${g.reps} 再加一组`}
+                                        title="按这一组的数据加一组"
+                                        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+                                      >
+                                        ＋
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => void removeGroup(g.rows)}
+                                        aria-label={`删掉这 ${g.rows.length} 组`}
+                                        title={`删掉这 ${g.rows.length} 组（可 Ctrl/⌘+Z 撤销）`}
+                                        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
+                                      >
+                                        ×
+                                      </button>
+                                    </div>
                                   </div>
 
                                   {open &&
-                                    g.rows.map((r, k) => renderSetRow(r, g.start + k, name))}
+                                    g.rows.map((r, k) => renderSetRow(r, g.indices[k], name))}
                                 </div>
                               );
                             })}

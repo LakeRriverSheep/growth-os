@@ -1190,29 +1190,44 @@ export function weightDisplay(name: string, weight: string): string {
   }
 }
 
-/** 连续的「重量 + 次数」完全相同的组，合成一组用于折叠显示。
- *  返回的 start 是这组第一行在原数组里的下标，便于显示 1-4 / 5-11 这样的组号。 */
+/** 「重量 + 次数」完全相同的组，合成一组用于折叠显示（不要求相邻）。
+ *  indices = 组内每一行在原数组里的真实下标，用于显示真实组号、展开时逐行编辑。
+ *  start 是组内第一行的下标（兼容既有调用）。 */
 export type IdenticalSetGroup<T> = {
   weight: string;
   reps: string;
   rows: T[];
   start: number;
+  indices: number[];
 };
 
 export function groupSameSets<T extends { weight: string; reps: string }>(
   rows: T[],
 ): IdenticalSetGroup<T>[] {
   const out: IdenticalSetGroup<T>[] = [];
+  const byKey = new Map<string, IdenticalSetGroup<T>>();
   rows.forEach((r, i) => {
-    const prev = out[out.length - 1];
     // 空重量 + 空次数不算「完全一样」，不然一堆没填的组会粘在一起
-    const same =
-      !!prev &&
-      prev.weight === r.weight &&
-      prev.reps === r.reps &&
-      (r.weight !== "" || r.reps !== "");
-    if (same) prev.rows.push(r);
-    else out.push({ weight: r.weight, reps: r.reps, rows: [r], start: i });
+    if (r.weight === "" && r.reps === "") {
+      out.push({ weight: r.weight, reps: r.reps, rows: [r], start: i, indices: [i] });
+      return;
+    }
+    const key = `${r.weight}\u0000${r.reps}`;
+    const g = byKey.get(key);
+    if (g) {
+      g.rows.push(r);
+      g.indices.push(i);
+    } else {
+      const ng: IdenticalSetGroup<T> = {
+        weight: r.weight,
+        reps: r.reps,
+        rows: [r],
+        start: i,
+        indices: [i],
+      };
+      byKey.set(key, ng);
+      out.push(ng);
+    }
   });
   return out;
 }
