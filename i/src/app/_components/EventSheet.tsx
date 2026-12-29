@@ -64,7 +64,7 @@ export default function EventSheet({
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** weekly 事件改「仅这一天」还是「这天及以后」 */
+  /** 本次编辑的作用范围：保存和删除共用同一个选择，不重复问第二遍 */
   const [scopeMode, setScopeMode] = useState<"day" | "from">("day");
 
   const isEdit = state.mode === "edit";
@@ -75,7 +75,8 @@ export default function EventSheet({
   const isPast = viewDate < today;
   /** 取消勾选「每周重复」= 从这一天起不再重复，之前的记录不动 */
   const stopRepeat = isWeeklySrc && !weekly && !isPast;
-  const canScope = isWeeklySrc && weekly && !isPast;
+  /** 范围针对的是「源事件是不是每周重复」，与用户有没有临时取消勾选无关 */
+  const canScope = isWeeklySrc && !isPast;
 
   /** 改开始时间时保持原时长，结束时间跟着走 */
   function changeStart(v: string) {
@@ -117,8 +118,8 @@ export default function EventSheet({
     }
   }
 
-  /** 删整条（不是 weekly 就整条删；weekly 已开始的只删未来，过去保留） */
-  async function removeAll() {
+  /** 删除只做一次二次确认，范围直接沿用上面已经选好的 scopeMode */
+  async function removeConfirm() {
     if (busy) return;
     if (!confirmDel) {
       setConfirmDel(true);
@@ -127,37 +128,9 @@ export default function EventSheet({
     setBusy(true);
     setError(null);
     try {
-      await onDelete(init.id);
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "删除失败，请稍后重试");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 仅这一天隐藏，其他周照旧 */
-  async function removeDay() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onDelete(init.id, { date: viewDate });
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "删除失败，请稍后重试");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  /** 删这天及以后，过去保留 */
-  async function removeFrom() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onDelete(init.id, { fromDate: viewDate });
+      if (!isWeeklySrc) await onDelete(init.id);
+      else if (isPast || scopeMode === "day") await onDelete(init.id, { date: viewDate });
+      else await onDelete(init.id, { fromDate: viewDate });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : "删除失败，请稍后重试");
@@ -282,9 +255,9 @@ export default function EventSheet({
           每周重复（按星期几）
         </label>
 
-        {canScope && !confirmDel && (
+        {canScope && (
           <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-2">
-            <p className="mb-1.5 px-1 text-[11px] text-zinc-500">修改范围</p>
+            <p className="mb-1.5 px-1 text-[11px] text-zinc-500">作用范围（保存 / 删除都用这个）</p>
             <div className="flex gap-1">
               <button
                 onClick={() => setScopeMode("day")}
@@ -309,8 +282,8 @@ export default function EventSheet({
             </div>
             <p className="mt-1.5 px-1 text-[11px] leading-4 text-zinc-600">
               {scopeMode === "day"
-                ? "只改这一天，其他周（包括过去）保持原样"
-                : "从这天起改，这天之前已经过去的保持原样"}
+                ? "保存或删除都只影响这一天，其他周（包括过去）保持原样"
+                : "保存或删除都从这天起生效，这天之前已经过去的保持原样"}
             </p>
           </div>
         )}
@@ -339,7 +312,7 @@ export default function EventSheet({
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {isEdit && !confirmDel && (
             <button
-              onClick={removeAll}
+              onClick={removeConfirm}
               disabled={busy}
               className="rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-500 transition-colors hover:border-zinc-700 hover:text-zinc-300"
             >
@@ -347,42 +320,19 @@ export default function EventSheet({
             </button>
           )}
 
-          {isEdit && confirmDel && isWeeklySrc && (
+          {isEdit && confirmDel && (
             <>
               <button
-                onClick={removeDay}
+                onClick={removeConfirm}
                 disabled={busy}
-                className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 transition-colors hover:bg-amber-500/20"
+                className="rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-300 transition-colors hover:bg-red-500/20"
               >
-                仅 {monthDayCn(viewDate)} · {weekdayCn(viewDate)}
-              </button>
-              {!isPast && (
-                <button
-                  onClick={removeFrom}
-                  disabled={busy}
-                  className="rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-300 transition-colors hover:bg-red-500/20"
-                >
-                  这天及以后
-                </button>
-              )}
-              <button
-                onClick={() => setConfirmDel(false)}
-                disabled={busy}
-                className="rounded-lg px-2 py-2 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
-              >
-                取消
-              </button>
-            </>
-          )}
-
-          {isEdit && confirmDel && !isWeeklySrc && (
-            <>
-              <button
-                onClick={removeAll}
-                disabled={busy}
-                className="rounded-lg border border-red-500 bg-red-500/15 px-3 py-2 text-xs text-red-300 transition-colors hover:bg-red-500/25"
-              >
-                再点一次删除
+                确认删除
+                {isWeeklySrc
+                  ? isPast || scopeMode === "day"
+                    ? `（仅 ${monthDayCn(viewDate)} ${weekdayCn(viewDate)}）`
+                    : "（这天及以后）"
+                  : ""}
               </button>
               <button
                 onClick={() => setConfirmDel(false)}
