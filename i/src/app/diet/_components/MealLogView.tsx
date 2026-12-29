@@ -5,6 +5,7 @@ import { MEAL_KEYS, MEAL_LABELS, type MealKey, type MealLog } from "@/lib/meals"
 import ImageViewer from "@/app/_components/ImageViewer";
 import PageHeader from "@/app/_components/PageHeader";
 import WeekNav from "@/app/_components/WeekNav";
+import { useSnapToToday } from "@/app/_components/useSnapToToday";
 import { UNDO_EVENT } from "@/lib/undoClient";
 
 const MAX_IMAGES = 9;
@@ -25,6 +26,10 @@ export default function MealLogView({
   const [viewer, setViewer] = useState<{ images: string[]; index: number } | null>(null);
 
   const days = weekDates(monday);
+
+  /** 手机端横向按天吸附：首屏落到今天，之后交给 CSS scroll-snap */
+  const dayScrollRef = useRef<HTMLDivElement>(null);
+  useSnapToToday(dayScrollRef, today, !loading, monday);
 
   const fetchWeek = useCallback(async (m: string) => {
     setLoading(true);
@@ -98,8 +103,11 @@ export default function MealLogView({
         {loading ? (
           <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
         ) : (
-          /* 横向 7 天：卡片固定大宽，超出左右滑动；每张卡片撑满高度 */
-          <div className="flex min-h-0 flex-1 items-stretch gap-3 overflow-x-auto pb-4">
+          /* 横向 7 天：手机一列占满内容宽 + 按天吸附；桌面仍按固定卡片宽平铺 */
+          <div
+            ref={dayScrollRef}
+            className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-4 sm:snap-none"
+          >
             {days.map((date) => (
               <DayColumn
                 key={date}
@@ -173,7 +181,8 @@ function DayColumn({
   const isToday = date === today;
   return (
     <div
-      className={`flex min-h-0 w-72 shrink-0 flex-col rounded-2xl border p-2.5 sm:w-80 ${
+      data-date={date}
+      className={`flex min-h-0 w-[calc(100vw-2rem)] shrink-0 snap-start flex-col rounded-2xl border p-2.5 sm:w-80 ${
         isToday ? "border-amber-500/50 bg-zinc-900/60" : "border-zinc-800 bg-zinc-900/30"
       }`}
     >

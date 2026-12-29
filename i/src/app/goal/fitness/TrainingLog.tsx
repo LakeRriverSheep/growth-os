@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
 import BackButton from "@/app/_components/ui/BackButton";
+import { useSnapToToday } from "@/app/_components/useSnapToToday";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
@@ -67,6 +68,10 @@ export default function TrainingLog() {
   const [monday, setMonday] = useState("");
   const [rows, setRows] = useState<SetRow[]>([]);
   const [loading, setLoading] = useState(true);
+
+  /** 手机端横向按天吸附：首屏落到今天那一列，之后交给 CSS scroll-snap */
+  const dayScrollRef = useRef<HTMLDivElement>(null);
+  useSnapToToday(dayScrollRef, today, !loading, monday);
 
   /** 加了动作、还没加第一组的（存 localStorage，刷新不丢）。key = 日期 */
   const [pending, setPending] = useState<Record<string, string[]>>({});
@@ -475,7 +480,10 @@ export default function TrainingLog() {
               这一周还没有记录，点右上角「＋ 加动作」开始（可以提前规划未来某周）
             </div>
           ) : (
-            <div className="flex items-stretch gap-3 overflow-x-auto pb-4">
+            <div
+              ref={dayScrollRef}
+              className="flex snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-4 sm:snap-none"
+            >
               {activeDays.map((d) => {
                 const list = byDate.get(d) ?? [];
                 const groups = groupsOf(d);
@@ -488,7 +496,10 @@ export default function TrainingLog() {
                 return (
                   <section
                     key={d}
-                    className={`flex min-h-0 min-w-[280px] flex-1 flex-col overflow-hidden rounded-xl border ${
+                    data-date={d}
+                    // 手机端一列占满内容宽（100vw - px-4 左右各 16px），snap-start 把当天完整显示出来；
+                    // 桌面（≥sm）恢复原来的 7 天均分 + 最小 280px。
+                    className={`flex min-h-0 w-[calc(100vw-2rem)] shrink-0 snap-start flex-col overflow-hidden rounded-xl border sm:w-auto sm:min-w-[280px] sm:shrink sm:flex-1 ${
                       isToday ? "border-emerald-500/40" : "border-zinc-800"
                     }`}
                   >
@@ -567,7 +578,7 @@ export default function TrainingLog() {
                                 return renderSetRow(g.rows[0], g.indices[0], name);
                               }
                               const badge = (
-                                <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
+                                <span className="ml-auto shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
                                   ×{g.rows.length} {open ? "⌃" : "⌄"}
                                 </span>
                               );
@@ -596,12 +607,13 @@ export default function TrainingLog() {
                                         {formatIndices(g.indices)}
                                       </span>
                                       <span className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-sm tabular-nums text-zinc-200">
-                                        <span className="truncate">{weightDisplay(name, g.weight)}</span>
+                                        {/* 数值优先完整显示：以前 truncate 会被 ×N 徽标挤成「1..」 */}
+                                        <span className="shrink-0">{weightDisplay(name, g.weight)}</span>
                                         {cardio && badge}
                                       </span>
                                       {!cardio && (
                                         <span className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-sm tabular-nums text-zinc-200">
-                                          <span className="truncate">{g.reps || "—"}</span>
+                                          <span className="shrink-0">{g.reps || "—"}</span>
                                           {badge}
                                         </span>
                                       )}

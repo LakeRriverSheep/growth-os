@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { addDays, mondayOf, weekDates, weekdayCn, monthDayCn } from "@/lib/date";
 import PageHeader from "@/app/_components/PageHeader";
 import WeekNav from "@/app/_components/WeekNav";
+import { useSnapToToday } from "@/app/_components/useSnapToToday";
 import { ENTRY_TYPES, ENTRY_LABELS, ENTRY_EMOJI, type DailyEntry } from "@/lib/entries";
 import { UNDO_EVENT } from "@/lib/undoClient";
 
@@ -43,6 +44,10 @@ export default function EntryWeekView({
   const [monday, setMonday] = useState(initialMonday);
   const [entries, setEntries] = useState<DailyEntry[]>([]);
   const [loading, setLoading] = useState(true);
+
+  /** 手机端横向按天吸附：首屏落到今天，之后交给 CSS scroll-snap */
+  const dayScrollRef = useRef<HTMLDivElement>(null);
+  useSnapToToday(dayScrollRef, today, !loading, monday);
 
   const days = weekDates(monday);
 
@@ -102,15 +107,20 @@ export default function EntryWeekView({
         {loading ? (
           <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
         ) : (
-          /* 横向 7 天：grid 等宽占满，每张卡片撑满剩余高度 */
-          <div className="grid min-h-0 flex-1 grid-cols-7 gap-2 overflow-hidden sm:gap-3">
+          /* 手机：一天一张大卡，左右滑吸附到具体某天（原来 7 列等宽会把文字挤成竖排）；
+             桌面（≥sm）仍是 7 列网格占满 */
+          <div
+            ref={dayScrollRef}
+            className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto pb-4 sm:grid sm:grid-cols-7 sm:snap-none sm:gap-3 sm:overflow-hidden sm:pb-0"
+          >
           {days.map((date) => {
             const isToday = date === today;
             return (
               <Link
                 key={date}
                 href={`/write/${date}`}
-                className={`flex min-h-0 flex-col rounded-2xl border p-3 transition-colors ${
+                data-date={date}
+                className={`flex min-h-0 w-[calc(100vw-2rem)] shrink-0 snap-start flex-col rounded-2xl border p-3 transition-colors sm:w-auto ${
                   isToday
                     ? "border-amber-500/50 bg-zinc-900/60"
                     : "border-zinc-800 bg-zinc-900/30 hover:border-zinc-600"
