@@ -16,6 +16,15 @@ export default function UndoBar() {
   const [toast, setToast] = useState<{ text: string; err?: boolean } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** 悬浮撤销条：出现 8 秒后自动收起，别一直压在页面底部的「加号/加组」上；悬停时暂停倒计时 */
+  const [collapsed, setCollapsed] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const paused = useRef(false);
+  const armHide = useCallback(() => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setCollapsed(true), 8000);
+  }, []);
+
   const showToast = useCallback((text: string, err = false) => {
     setToast({ text, err });
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -35,8 +44,19 @@ export default function UndoBar() {
       window.removeEventListener("focus", onBack);
       document.removeEventListener("visibilitychange", onBack);
       if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
     };
   }, []);
+
+  // 状态一变（新写操作 / 撤销成功）就重新露出并重新计时；没得撤了就收起
+  useEffect(() => {
+    if (status.remaining > 0) {
+      setCollapsed(false);
+      if (!paused.current) armHide();
+    } else {
+      setCollapsed(true);
+    }
+  }, [status, armHide]);
 
   const runUndo = useCallback(async () => {
     if (busy) return;
@@ -73,10 +93,20 @@ export default function UndoBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, [runUndo]);
 
-  if (status.remaining <= 0 && !toast) return null;
+  if (!toast && (status.remaining <= 0 || collapsed)) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
+    <div
+      className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden"
+      onMouseEnter={() => {
+        paused.current = true;
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+      }}
+      onMouseLeave={() => {
+        paused.current = false;
+        if (status.remaining > 0) armHide();
+      }}
+    >
       {toast && (
         <div
           role="status"

@@ -607,13 +607,13 @@ export default function TrainingLog() {
                 onClick={toggleAutoRest}
                 aria-pressed={autoRest}
                 aria-label="做完自动休息"
-                className={`relative h-5 w-9 rounded-full transition-colors ${
+                className={`relative h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${
                   autoRest ? "bg-emerald-500" : "bg-zinc-700"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-4 w-4 rounded-full bg-zinc-950 transition-transform ${
-                    autoRest ? "translate-x-[18px]" : "translate-x-0.5"
+                  className={`block h-4 w-4 rounded-full bg-zinc-950 shadow transition-transform duration-200 ${
+                    autoRest ? "translate-x-4" : "translate-x-0"
                   }`}
                 />
               </button>
@@ -674,7 +674,7 @@ export default function TrainingLog() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1600px] px-4 py-3 lg:px-6 lg:py-4">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pb-20 pt-3 lg:px-6 lg:py-4 lg:pb-24">
 
         {/* 训练内容：横向 7 天，只显示有记录的天 */}
         <div className="min-h-[50dvh]">
