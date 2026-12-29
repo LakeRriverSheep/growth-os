@@ -7,6 +7,7 @@ import {
   dbAll,
   dbGet,
   dbRun,
+  dbMode,
   currentUndoCapture,
   withUndoCapture,
   type Row,
@@ -44,21 +45,27 @@ export function withUndo<R extends Response>(
   };
 }
 
-/** Date → { $d: ISO }（MySQL 的 DATETIME 列读出来是 Date，JSON 直接转会丢类型） */
-function replacer(_k: string, v: unknown): unknown {
-  return v instanceof Date ? { $d: v.toISOString() } : v;
-}
-
-function serialize(cap: UndoCapture): string {
-  return JSON.stringify({ tables: Object.fromEntries(cap.tables) }, replacer);
-}
-
 /** Date → MySQL DATETIME 字符串（本地时区，和 mysql2 读出来的口径一致） */
 function mysqlDateTime(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(
     d.getMinutes(),
   )}:${p(d.getSeconds())}`;
+}
+
+/** 快照行编码：Date → MySQL DATETIME 字符串（本地时区，与 mysql2 读出来的口径互为逆运算）。
+ *  注意不能用 JSON.stringify 的 replacer 判断 Date：Date 自带 toJSON()，进 replacer 之前就已经被转成 ISO 字符串了，
+ *  MySQL 的 DATETIME 列不认 ISO 格式，还原时会直接报 ER_TRUNCATED_WRONG_VALUE（这就是「撤销总失败」的根因）。 */
+function encodeRow(r: Row): Row {
+  const out: Row = {};
+  for (const [k, v] of Object.entries(r)) out[k] = v instanceof Date ? mysqlDateTime(v) : v;
+  return out;
+}
+
+function serialize(cap: UndoCapture): string {
+  const tables: Record<string, Row[]> = {};
+  for (const [t, rows] of cap.tables) tables[t] = rows.map(encodeRow);
+  return JSON.stringify({ tables });
 }
 
 /** created_at 在 SQLite 是字符串、在 MySQL 读出来是 Date，统一成毫秒 */
@@ -91,14 +98,14 @@ async function saveUndo(
         let added = false;
         for (const [t, rows] of cap.tables) {
           if (!(t in tables)) {
-            tables[t] = rows;
+            tables[t] = rows.map(encodeRow);
             added = true;
           }
         }
         if (added) {
           await dbRun(
             "UPDATE undo_log SET payload = ? WHERE id = ?",
-            JSON.stringify({ tables }, replacer),
+            JSON.stringify({ tables }),
             last.id,
           );
         }
@@ -151,6 +158,21 @@ async function saveUndo(
 }
 
 const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const ISO_DT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+/** 日期时间列名单（只有 MySQL 需要：修复前写进 undo_log 的老快照把 DATETIME 存成了 ISO 字符串，还原时要转回 DATETIME 格式） */
+async function datetimeCols(table: string): Promise<Set<string>> {
+  if (dbMode() !== "mysql") return new Set();
+  try {
+    const rows = await dbAll<{ name?: string }>(
+      "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND DATA_TYPE IN ('datetime', 'timestamp', 'date')",
+      table,
+    );
+    return new Set(rows.map((r) => String(r.name ?? "")).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
 
 export type UndoResult =
   | { ok: true; label: string; remaining: number }
@@ -180,6 +202,7 @@ export async function undoLast(): Promise<UndoResult> {
    *  还原前先备份「当前现场」，一旦插回失败就回滚现场——绝不能让表变成空表。 */
   async function restoreTable(table: string, rows: Row[]): Promise<void> {
     const before = await dbAll<Row>(`SELECT * FROM ${table}`);
+    const dt = await datetimeCols(table);
     const insertRows = async (list: Row[]) => {
       for (const r of list) {
         const cols = Object.keys(r).filter((c) => IDENT_RE.test(c));
@@ -188,7 +211,12 @@ export async function undoLast(): Promise<UndoResult> {
           const v = r[c];
           if (v === null || v === undefined) return null;
           if (v instanceof Date) return mysqlDateTime(v);
-          if (typeof v === "string" || typeof v === "number") return v;
+          if (typeof v === "string") {
+            // 兼容修复前的老快照：DATETIME 列被存成了 ISO 字符串，MySQL 不认
+            if (dt.has(c) && ISO_DT_RE.test(v)) return mysqlDateTime(new Date(v));
+            return v;
+          }
+          if (typeof v === "number") return v;
           if (typeof v === "boolean") return v ? 1 : 0;
           return JSON.stringify(v);
         });
@@ -214,7 +242,8 @@ export async function undoLast(): Promise<UndoResult> {
       if (table === "undo_log" || !IDENT_RE.test(table)) continue;
       await restoreTable(table, rows);
     }
-  } catch {
+  } catch (err) {
+    console.error("[undo] restore failed:", err);
     return { ok: false, error: "撤销失败，数据可能只恢复了一半，请刷新后再试" };
   }
 
