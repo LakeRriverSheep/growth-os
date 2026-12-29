@@ -84,7 +84,6 @@ export const DayColumn = memo(function DayColumn({
   onBlank,
   onEdit,
   onBlockDown,
-  onDrop,
   onHover,
   hoverMin,
 }: {
@@ -111,7 +110,6 @@ export const DayColumn = memo(function DayColumn({
   /** date = 用户点开这一块时所在的列；weekly 事件的单日例外要用真实日期 */
   onEdit: (ev: PlanEvent, date: string) => void;
   onBlockDown?: (e: ReactPointerEvent<HTMLElement>, b: DayBlock, date: string) => void;
-  onDrop?: (date: string, hour: number, text: string) => void;
   /** 指针在空白格上移动：上报原始分钟 + 光标坐标（Planner 会吸附到 5 分钟） */
   onHover?: (date: string, atMin: number | null, x: number, y: number) => void;
   /** 悬停吸附后的分钟数（只在 hover 的那一列非空），用来画横向指示线 */
@@ -148,7 +146,7 @@ export const DayColumn = memo(function DayColumn({
     >
       {isToday && <div className="pointer-events-none absolute inset-0 bg-emerald-500/[0.045]" />}
 
-      {/* 空白格：点一下就在这个整点新建；拖待办过来落到这里 */}
+      {/* 空白格：点一下就在这个整点新建日程 */}
       {hours.map((h) => (
         <DropCell
           key={h}
@@ -157,7 +155,6 @@ export const DayColumn = memo(function DayColumn({
           range={range}
           spanMin={spanMin}
           onBlank={onBlank}
-          onDrop={onDrop}
         />
       ))}
 
@@ -225,50 +222,31 @@ export const DayColumn = memo(function DayColumn({
   );
 });
 
-/** 一个整点的空白格：点击新建；拖拽待办落下时高亮并生成带标题的日程 */
+/** 一个整点的空白格：点击新建日程 */
 function DropCell({
   date,
   hour,
   range,
   spanMin,
   onBlank,
-  onDrop,
 }: {
   date: string;
   hour: number;
   range: ViewRange;
   spanMin: number;
   onBlank: (date: string, hour: number, atMin?: number) => void;
-  onDrop?: (date: string, hour: number, text: string) => void;
 }) {
-  const [dragOver, setDragOver] = useState(false);
   return (
     <button
       type="button"
       aria-label={`${date} ${hour} 点 新建日程`}
-      className={`absolute inset-x-0 z-0 transition-colors ${
-        dragOver ? "bg-emerald-500/25 ring-1 ring-inset ring-emerald-400/60" : "hover:bg-zinc-600/20"
-      }`}
+      className="absolute inset-x-0 z-0 transition-colors hover:bg-zinc-600/20"
       style={{ top: `${pctTop(hour * 60, range)}%`, height: `${(60 / spanMin) * 100}%` }}
       onClick={(e) => {
         // 按指针在格子里的纵向位置换算分钟：默认开始时间按「整点/半点 + 格内紧接上一条」来算
         const r = e.currentTarget.getBoundingClientRect();
         const frac = r.height > 0 ? Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) : 0;
         onBlank(date, hour, hour * 60 + frac * 60);
-      }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("text/plain")) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = "copy";
-          setDragOver(true);
-        }
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOver(false);
-        const text = e.dataTransfer.getData("text/plain");
-        if (text && onDrop) onDrop(date, hour, text);
       }}
     />
   );

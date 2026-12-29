@@ -32,7 +32,6 @@ import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
 import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
 import { useMarqueeSelect, type MarqueeEvent } from "./useMarqueeSelect";
-import InboxBar from "./InboxBar";
 import { newUndoGroup, UNDO_EVENT } from "@/lib/undoClient";
 
 /** 前后各缓冲一周：手机上左右滑动时不至于一滑就出头 */
@@ -370,13 +369,6 @@ export default function Planner() {
       openNew(date, snapNewStart(atMin ?? hour * 60));
     },
     [consumeMarqueeClick, openNew],
-  );
-  /** 拖待办落到某天某小时：打开新建弹窗，标题预填待办文字 */
-  const handleDrop = useCallback(
-    (date: string, hour: number, text: string) => {
-      openNew(date, hour * 60, text);
-    },
-    [openNew],
   );
 
   /** 指针在空白格上移动：把坐标吸附成 5 分钟，存下来给时间提示 / 指示线用 */
@@ -812,18 +804,15 @@ export default function Planner() {
           </div>
 
         <div className="min-w-0 shrink-0 truncate text-sm text-zinc-300">
-          <span className="md:hidden">
-            第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
-          </span>
-          <span className="hidden md:inline">
-            <span className="text-zinc-400">
-              第 {weekNo} 周 {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
+            <span className="md:hidden">
+              第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
             </span>
-          </span>
-        </div>
-
-        {/* 待办收集区塞进页头，省掉原来独占的一行 */}
-        <InboxBar compact />
+            <span className="hidden md:inline">
+              <span className="text-zinc-400">
+                第 {weekNo} 周 {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
+              </span>
+            </span>
+          </div>
         </div>
       </header>
 
@@ -924,7 +913,6 @@ export default function Planner() {
                   : null
               }
               onBlank={handleBlank}
-              onDrop={handleDrop}
               onEdit={openEdit}
               onBlockDown={beginDrag}
               onHover={handleHover}

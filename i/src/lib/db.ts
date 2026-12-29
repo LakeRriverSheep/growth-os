@@ -76,13 +76,6 @@ const SCHEMA_MYSQL = `
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-  CREATE TABLE IF NOT EXISTS inbox (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    text VARCHAR(500) NOT NULL,
-    checked INT DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
   CREATE TABLE IF NOT EXISTS events (
     id INT AUTO_INCREMENT PRIMARY KEY,
     date VARCHAR(32) NOT NULL DEFAULT '',
@@ -258,13 +251,6 @@ const SCHEMA_SQLITE = `
     title TEXT DEFAULT '',
     note TEXT DEFAULT '',
     updated_at TEXT DEFAULT (datetime('now', 'localtime'))
-  );
-
-  CREATE TABLE IF NOT EXISTS inbox (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    text TEXT NOT NULL,
-    checked INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
 
   CREATE TABLE IF NOT EXISTS events (
