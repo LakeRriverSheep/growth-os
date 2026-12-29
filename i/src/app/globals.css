@@ -114,6 +114,11 @@
   --color-teal-400: #40c8e0;
 }
 
+/* 所有页面都预留同样宽的滚动条槽：有/无垂直滚动条时页头左边缘不会相差几像素 */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

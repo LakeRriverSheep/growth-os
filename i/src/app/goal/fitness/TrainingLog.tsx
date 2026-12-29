@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
+import BackButton from "@/app/_components/ui/BackButton";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
@@ -371,19 +372,12 @@ export default function TrainingLog() {
 
   return (
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
-        <div className="mx-auto flex min-h-14 max-w-[1600px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 lg:flex-nowrap lg:py-0">
-          <Link
-            href="/"
-            aria-label="返回"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5" />
-              <path d="M12 19l-7-7 7-7" />
-            </svg>
-          </Link>
-          <span className="shrink-0 text-base font-semibold">训练记录</span>
+      <header className={SITE_HEADER_CLASS}>
+        <div className={SITE_HEADER_INNER_CLASS}>
+          <BackButton />
+          <h1 className="shrink-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
+            训练记录
+          </h1>
 
           {/* 周汇总：原来独占一行，现在直接进页头 */}
           <div className="hidden min-w-0 items-baseline gap-2 text-xs md:flex">

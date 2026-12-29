@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
+import BackButton from "@/app/_components/ui/BackButton";
 import type { Action, Identity, IdentityNote, ProfileGroup } from "@/lib/identity";
 import { IDENTITY_DEFAULT } from "@/lib/identity";
 import { UNDO_EVENT } from "@/lib/undoClient";
@@ -446,17 +447,14 @@ export default function IdentityView() {
           '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif',
       }}
     >
-      {/* macOS 顶栏 */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-black/70 backdrop-blur-2xl">
-        <div className="mx-auto flex h-12 max-w-6xl items-center gap-3 px-5">
-          <Link
-            href="/"
-            className="text-[13px] text-zinc-400 transition-colors hover:text-white"
-          >
-            ‹ 返回
-          </Link>
-          <span className="text-[13px] font-medium text-zinc-300">我</span>
-          <div className="ml-auto flex items-center gap-2">
+      {/* 全站统一顶栏 */}
+      <header className={SITE_HEADER_CLASS}>
+        <div className={SITE_HEADER_INNER_CLASS}>
+          <BackButton />
+          <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
+            我
+          </h1>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {saved && <span className="text-[12px] text-[#30d158]">已保存 ✓</span>}
             {!editing && loaded && (
               <span className="hidden text-[12px] text-zinc-600 sm:inline">

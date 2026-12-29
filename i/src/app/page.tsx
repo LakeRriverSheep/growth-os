@@ -1,5 +1,4 @@
 import IosGroup, { type IosItem } from "./_components/ui/IosGroup";
-import CommandButton from "./_components/ui/CommandButton";
 import SiteFooter from "./_components/SiteFooter";
 
 // 当日日期属于情境信息，不能固化在构建产物里
@@ -58,10 +57,7 @@ export default function Home() {
     <div className="ios-screen flex min-h-screen flex-col">
       <main className="ios-page flex-1">
         <header>
-          <div className="flex items-start justify-between gap-4">
-            <p className="ios-eyebrow">{dateLabel()}</p>
-            <CommandButton />
-          </div>
+          <p className="ios-eyebrow">{dateLabel()}</p>
           <h1 className="ios-large-title">I</h1>
           <p className="ios-subtitle">电子版的自己</p>
         </header>

@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "./PageHeader";
+import BackButton from "./ui/BackButton";
 import {
   addDays,
   fromMin,
@@ -799,22 +800,16 @@ export default function Planner() {
 
   return (
     <div className="flex h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
-      {/* 顶栏：简洁返回图标 + 标题 + 日期 */}
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-zinc-800 px-3 md:px-4">
-        <Link
-          href="/"
-          aria-label="返回"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5" />
-            <path d="M12 19l-7-7 7-7" />
-          </svg>
-        </Link>
-        <div className="flex items-baseline gap-2">
-          <span className="text-xl font-bold tracking-tight">I</span>
-          <span className="hidden text-[11px] text-zinc-600 sm:inline">周计划</span>
-        </div>
+      {/* 顶栏：全站统一骨架 + 唯一返回箭头 */}
+      <header className={`${SITE_HEADER_CLASS} shrink-0`}>
+        <div className={SITE_HEADER_INNER_CLASS}>
+          <BackButton />
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
+              I
+            </span>
+            <span className="hidden text-[13px] text-zinc-500 sm:inline">周计划</span>
+          </div>
 
         <div className="min-w-0 shrink-0 truncate text-sm text-zinc-300">
           <span className="md:hidden">
@@ -831,6 +826,7 @@ export default function Planner() {
 
         {/* 待办收集区塞进页头，省掉原来独占的一行 */}
         <InboxBar compact />
+        </div>
       </header>
 
 
