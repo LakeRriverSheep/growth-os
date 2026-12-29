@@ -29,6 +29,23 @@ type SetRow = {
   done_at: string;
 };
 
+/**
+ * 所有行（列头 / 单组行 / 折叠行）必须共用同一套列宽模板。
+ * 之前折叠行末列用 auto，和单组行的 32px 不一样，1fr 分到的宽度就不同，
+ * 「次数」列的左边缘自然对不齐。末列固定 40px：单组行放删除、折叠行放「按本行加一组」。
+ */
+const SET_GRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_40px]";
+const SET_GRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)_40px]";
+/** 折叠行前三列合成一个可点开的按钮，子网格扣除末列 40px 后与主网格严格同宽 */
+const SET_SUBGRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)]";
+const SET_SUBGRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)]";
+
+/** 乐观追加的临时 id（负数，不与真实自增 id 冲突）。放在模块级，组件内不碰时钟/随机数。 */
+let tempIdSeq = 0;
+function makeTempIds(n: number): number[] {
+  return Array.from({ length: n }, () => --tempIdSeq);
+}
+
 export default function TrainingLog() {
   const [today, setToday] = useState("");
   /** 当前周所在周一（YYYY-MM-DD），周视图按它定位整周 */
@@ -217,6 +234,49 @@ export default function TrainingLog() {
     return (byDate.get(date) ?? []).filter((r) => r.exercise_name === name);
   }
 
+  /**
+   * 加组的唯一出口：参数由调用方给，不再写死「照最后一组复制」。
+   * 三处复用：折叠行的「按本行加一组」、底部「新组」面板、组数输入框批量补组。
+   */
+  async function appendSets(date: string, name: string, weight: string, reps: string, add: number) {
+    const tempIds = makeTempIds(add);
+    // 先乐观加进界面，点得快也不会重复加
+    setRows((prev) => [
+      ...prev,
+      ...tempIds.map((id) => ({
+        id,
+        date,
+        exercise_name: name,
+        weight,
+        reps,
+        rest_sec: 0,
+        done_at: "",
+      })),
+    ]);
+    if (pending[date]?.includes(name)) savePending(date, (pending[date] ?? []).filter((x) => x !== name));
+    setHint(null);
+    try {
+      const res = await fetch("/api/exercise-sets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, name, weight, reps, count: add }),
+      });
+      const data = res.ok ? await res.json() : null;
+      const ids: number[] = Array.isArray(data?.ids) ? (data.ids as unknown[]).map(Number) : [];
+      if (ids.length) {
+        setRows((prev) =>
+          prev.map((r) => {
+            const k = tempIds.indexOf(r.id);
+            return k >= 0 && ids[k] ? { ...r, id: ids[k] } : r;
+          }),
+        );
+      }
+    } catch {
+      setRows((prev) => prev.filter((r) => !tempIds.includes(r.id)));
+      setHint({ rowId: rowsOf(date, name)[0]?.id ?? 0, text: "保存失败，检查一下网络" });
+    }
+  }
+
   /** 直接把组数设成 n：多了补（照上一组的重量次数复制）、少了从尾部删掉。不用一组一组点。 */
   async function setSetCount(date: string, name: string, target: number) {
     const want = Math.max(0, Math.min(30, Math.floor(target)));
@@ -226,46 +286,7 @@ export default function TrainingLog() {
 
     if (want > cur) {
       const last = list[cur - 1];
-      const weight = last?.weight ?? "";
-      const reps = last?.reps ?? "";
-      const add = want - cur;
-      const stamp = Date.now();
-      const tempIds = Array.from({ length: add }, (_, i) => -(stamp + i));
-      // 先乐观加进界面，点得快也不会重复加
-      setRows((prev) => [
-        ...prev,
-        ...tempIds.map((id) => ({
-          id,
-          date,
-          exercise_name: name,
-          weight,
-          reps,
-          rest_sec: 0,
-          done_at: "",
-        })),
-      ]);
-      if (pending[date]?.includes(name)) savePending(date, (pending[date] ?? []).filter((x) => x !== name));
-      setHint(null);
-      try {
-        const res = await fetch("/api/exercise-sets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date, name, weight, reps, count: add }),
-        });
-        const data = res.ok ? await res.json() : null;
-        const ids: number[] = Array.isArray(data?.ids) ? (data.ids as unknown[]).map(Number) : [];
-        if (ids.length) {
-          setRows((prev) =>
-            prev.map((r) => {
-              const k = tempIds.indexOf(r.id);
-              return k >= 0 && ids[k] ? { ...r, id: ids[k] } : r;
-            }),
-          );
-        }
-      } catch {
-        setRows((prev) => prev.filter((r) => !tempIds.includes(r.id)));
-        setHint({ rowId: list[0]?.id ?? 0, text: "保存失败，检查一下网络" });
-      }
+      await appendSets(date, name, last?.weight ?? "", last?.reps ?? "", want - cur);
       return;
     }
 
@@ -319,9 +340,7 @@ export default function TrainingLog() {
       <div key={r.id} className="border-b border-zinc-800/40 last:border-b-0">
         <div
           className={`grid items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40 ${
-            cardio
-              ? "grid-cols-[32px_minmax(0,1fr)_32px]"
-              : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_32px]"
+            cardio ? SET_GRID_CARDIO : SET_GRID
           }`}
         >
           <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
@@ -504,9 +523,7 @@ export default function TrainingLog() {
                             {/* 列头：有氧只记时长，不显示次数；和下面每组同一套列，数字严格对齐 */}
                             <div
                               className={`grid items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600 ${
-                                cardio
-                                  ? "grid-cols-[32px_minmax(0,1fr)_32px]"
-                                  : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_32px]"
+                                cardio ? SET_GRID_CARDIO : SET_GRID
                               }`}
                             >
                               <span>组</span>
@@ -521,41 +538,57 @@ export default function TrainingLog() {
                               if (g.rows.length === 1) {
                                 return renderSetRow(g.rows[0], g.start, name);
                               }
+                              const badge = (
+                                <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
+                                  ×{g.rows.length} {open ? "⌃" : "⌄"}
+                                </span>
+                              );
                               return (
                                 <div key={key}>
-                                  {/* 完全一样的连续组收成一行：显示「1-3 / 15kg / 10 / ×3」，点开才逐组编辑 */}
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setOpenGroups((prev) => ({ ...prev, [key]: !open }))
-                                    }
-                                    title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
-                                    className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60 ${
-                                      cardio
-                                        ? "grid-cols-[32px_minmax(0,1fr)_auto]"
-                                        : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                                  {/* 完全一样的连续组收成一行：显示「1-3 / 15kg / 10 / ×3」，点开才逐组编辑。
+                                      外层与主网格同模板；前三列合成一个展开按钮，子网格扣除末列后严格对齐。 */}
+                                  <div
+                                    className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 transition-colors hover:bg-zinc-900/60 ${
+                                      cardio ? SET_GRID_CARDIO : SET_GRID
                                     }`}
                                   >
-                                    <span className="text-[11px] tabular-nums text-zinc-500">
-                                      {g.start + 1}-{g.start + g.rows.length}
-                                    </span>
-                                    <span className="truncate px-1.5 text-sm tabular-nums text-zinc-200">
-                                      {weightDisplay(name, g.weight)}
-                                    </span>
-                                    {!cardio && (
-                                      <span className="truncate px-1.5 text-sm tabular-nums text-zinc-200">
-                                        {g.reps || "—"}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenGroups((prev) => ({ ...prev, [key]: !open }))
+                                      }
+                                      title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
+                                      className={`grid items-center gap-2 text-left ${
+                                        cardio
+                                          ? `col-span-2 ${SET_SUBGRID_CARDIO}`
+                                          : `col-span-3 ${SET_SUBGRID}`
+                                      }`}
+                                    >
+                                      <span className="text-[11px] tabular-nums text-zinc-500">
+                                        {g.start + 1}-{g.start + g.rows.length}
                                       </span>
-                                    )}
-                                    <span className="flex items-center gap-1.5">
-                                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
-                                        ×{g.rows.length}
+                                      <span className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-sm tabular-nums text-zinc-200">
+                                        <span className="truncate">{weightDisplay(name, g.weight)}</span>
+                                        {cardio && badge}
                                       </span>
-                                      <span className="text-[10px] text-zinc-500">
-                                        {open ? "收起" : "展开"}
-                                      </span>
-                                    </span>
-                                  </button>
+                                      {!cardio && (
+                                        <span className="flex min-w-0 items-center justify-between gap-1 px-1.5 text-sm tabular-nums text-zinc-200">
+                                          <span className="truncate">{g.reps || "—"}</span>
+                                          {badge}
+                                        </span>
+                                      )}
+                                    </button>
+                                    {/* 按这一行的数据直接再加一组，不复制最下面那组 */}
+                                    <button
+                                      type="button"
+                                      onClick={() => void appendSets(d, name, g.weight, g.reps, 1)}
+                                      aria-label={`按 ${weightDisplay(name, g.weight)} ${g.reps} 再加一组`}
+                                      title="按这一行的数据加一组"
+                                      className="mx-auto flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+                                    >
+                                      ＋
+                                    </button>
+                                  </div>
 
                                   {open &&
                                     g.rows.map((r, k) => renderSetRow(r, g.start + k, name))}
@@ -565,7 +598,11 @@ export default function TrainingLog() {
 
                             <SetCountBar
                               current={glist.length}
+                              name={name}
+                              cardio={cardio}
+                              last={glist[glist.length - 1]}
                               onSet={(n) => void setSetCount(d, name, n)}
+                              onAddWith={(w, r) => void appendSets(d, name, w, r, 1)}
                             />
                           </div>
                         );
@@ -582,10 +619,30 @@ export default function TrainingLog() {
   );
 }
 
-/** 组数设置条：直接输入或点 ±，把这个动作的组数设成 N（多了补、少了删），不用一组一组点。 */
-function SetCountBar({ current, onSet }: { current: number; onSet: (n: number) => void }) {
+/**
+ * 组数设置条：直接输入或点 −，把组数设成 N（少了删）；
+ * 点 ＋ 先填「这一组的重量 / 次数」再添加，参数完全由用户定，不再默认复制最后一组。
+ */
+function SetCountBar({
+  current,
+  name,
+  cardio,
+  last,
+  onSet,
+  onAddWith,
+}: {
+  current: number;
+  name: string;
+  cardio: boolean;
+  last?: { weight: string; reps: string };
+  onSet: (n: number) => void;
+  onAddWith: (weight: string, reps: string) => void;
+}) {
   /** 正在输入中的值；null = 显示当前真实组数 */
   const [draft, setDraft] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [w, setW] = useState("");
+  const [r, setR] = useState("");
 
   function commit() {
     if (draft === null) return;
@@ -594,45 +651,107 @@ function SetCountBar({ current, onSet }: { current: number; onSet: (n: number) =
     if (Number.isFinite(n) && n !== current) onSet(n);
   }
 
+  function openAdd() {
+    setDraft(null);
+    setW(last?.weight ?? "");
+    setR(last?.reps ?? "");
+    setAdding(true);
+  }
+
+  const numInput =
+    "w-16 rounded bg-transparent px-1.5 py-1 text-center text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-700 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500";
+
   return (
-    <div className="flex items-center justify-center gap-1 border-t border-zinc-800/40 bg-zinc-900/20 py-1.5">
-      <span className="text-[11px] text-zinc-500">组数</span>
-      <button
-        type="button"
-        aria-label="减一组"
-        onClick={() => {
-          setDraft(null);
-          if (current > 0) onSet(current - 1);
-        }}
-        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-      >
-        −
-      </button>
-      <input
-        value={draft ?? String(current)}
-        onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
-        onFocus={(e) => e.target.select()}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") setDraft(null);
-        }}
-        inputMode="numeric"
-        aria-label="组数"
-        className="w-10 rounded bg-transparent px-1 py-0.5 text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
-      />
-      <button
-        type="button"
-        aria-label="加一组"
-        onClick={() => {
-          setDraft(null);
-          onSet(current + 1);
-        }}
-        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-      >
-        ＋
-      </button>
-      <span className="text-[11px] text-zinc-600">组</span>
+    <div className="border-t border-zinc-800/40 bg-zinc-900/20">
+      <div className="flex items-center justify-center gap-1 py-1.5">
+        <span className="text-[11px] text-zinc-500">组数</span>
+        <button
+          type="button"
+          aria-label="减一组"
+          onClick={() => {
+            setDraft(null);
+            if (current > 0) onSet(current - 1);
+          }}
+          className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          −
+        </button>
+        <input
+          value={draft ?? String(current)}
+          onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+          onFocus={(e) => e.target.select()}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          inputMode="numeric"
+          aria-label="组数"
+          className="w-10 rounded bg-transparent px-1 py-0.5 text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
+        />
+        <button
+          type="button"
+          aria-label="加一组（可指定重量次数）"
+          onClick={openAdd}
+          className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+        >
+          ＋
+        </button>
+        <span className="text-[11px] text-zinc-600">组</span>
+      </div>
+
+      {adding && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-zinc-800/40 px-3 py-2">
+          <span className="text-[11px] text-zinc-500">新组</span>
+          <input
+            autoFocus
+            value={w}
+            onChange={(e) => setW(e.target.value.replace(/[^\d.]/g, ""))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") onAddWith(w, cardio ? "" : r);
+              if (e.key === "Escape") setAdding(false);
+            }}
+            inputMode="decimal"
+            aria-label="新组重量"
+            placeholder={weightFieldLabel(name)}
+            className={numInput}
+          />
+          {!cardio && (
+            <>
+              <span className="text-[11px] text-zinc-600">×</span>
+              <input
+                value={r}
+                onChange={(e) => setR(e.target.value.replace(/[^\d.]/g, ""))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") onAddWith(w, r);
+                  if (e.key === "Escape") setAdding(false);
+                }}
+                inputMode="decimal"
+                aria-label="新组次数"
+                placeholder="次数"
+                className={numInput}
+              />
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              onAddWith(w, cardio ? "" : r);
+              setAdding(false);
+            }}
+            className="rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+          >
+            添加
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdding(false)}
+            className="rounded-md px-2 py-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+          >
+            取消
+          </button>
+        </div>
+      )}
     </div>
   );
 }
