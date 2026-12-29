@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { monthDayCn, toMin, weekdayCn } from "@/lib/date";
 import {
@@ -85,6 +85,8 @@ export const DayColumn = memo(function DayColumn({
   onEdit,
   onBlockDown,
   onDrop,
+  onHover,
+  hoverMin,
 }: {
   date: string;
   blocks: DayBlock[];
@@ -104,16 +106,34 @@ export const DayColumn = memo(function DayColumn({
   draggingKey?: string | null;
   /** 框选选中的块（`${date}|${block.key}`）；没有选择时传 null，保住 memo */
   selectedKeys?: Set<string> | null;
-  /** atMin = 点击处在当天时间轴上的分钟数（算默认开始时间：点击处的整点/半点，或紧接的上一条结束时间） */
+  /** atMin = 点击处在当天时间轴上的分钟数（算默认开始时间：点击处吸附到 5 分钟） */
   onBlank: (date: string, hour: number, atMin?: number) => void;
   /** date = 用户点开这一块时所在的列；weekly 事件的单日例外要用真实日期 */
   onEdit: (ev: PlanEvent, date: string) => void;
   onBlockDown?: (e: ReactPointerEvent<HTMLElement>, b: DayBlock, date: string) => void;
   onDrop?: (date: string, hour: number, text: string) => void;
+  /** 指针在空白格上移动：上报原始分钟 + 光标坐标（Planner 会吸附到 5 分钟） */
+  onHover?: (date: string, atMin: number | null, x: number, y: number) => void;
+  /** 悬停吸附后的分钟数（只在 hover 的那一列非空），用来画横向指示线 */
+  hoverMin?: number | null;
 }) {
   const spanMin = Math.max(1, range.endMin - range.startMin);
   /** 当前展开的打包块（同一列一次只展开一个） */
   const [openKey, setOpenKey] = useState<string | null>(null);
+
+  /** 指针在空白格上移动：按列内纵向位置换算分钟；落在日程块上就清掉 */
+  const handleMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!onHover) return;
+    const t = e.target as HTMLElement;
+    if (!t.getAttribute?.("aria-label")?.includes("点 新建日程")) {
+      onHover(date, null, 0, 0);
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.height <= 0) return;
+    const frac = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    onHover(date, range.startMin + frac * (range.endMin - range.startMin), e.clientX, e.clientY);
+  };
 
   return (
     <div
@@ -123,6 +143,8 @@ export const DayColumn = memo(function DayColumn({
         width ? "shrink-0" : "min-w-0 flex-1"
       }`}
       style={{ ...(width ? { width } : {}), height: contentH, ...gridBackground(hourH) }}
+      onMouseMove={handleMove}
+      onMouseLeave={() => onHover?.(date, null, 0, 0)}
     >
       {isToday && <div className="pointer-events-none absolute inset-0 bg-emerald-500/[0.045]" />}
 
@@ -187,6 +209,16 @@ export const DayColumn = memo(function DayColumn({
         >
           <div className="h-[2px] -translate-y-px bg-emerald-400" />
           <div className="absolute left-0 top-1/2 h-[9px] w-[9px] -translate-y-1/2 rounded-full bg-emerald-400" />
+        </div>
+      )}
+
+      {/* 悬停指示线：指针在空白格上时，在吸附到 5 分钟的位置画一条横线 */}
+      {hoverMin != null && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-20"
+          style={{ top: `${pctTop(hoverMin, range)}%` }}
+        >
+          <div className="h-px bg-emerald-400/40" />
         </div>
       )}
     </div>

@@ -19,8 +19,8 @@ import {
   FULL_RANGE,
   KIND_META,
   buildDay,
-  defaultNewStart,
   hoursInRange,
+  snapNewStart,
   pctHeight,
   pctTop,
   type EventKind,
@@ -88,6 +88,11 @@ export default function Planner() {
   const [focusIdx, setFocusIdx] = useState(PAD);
   // overview=true：手机窄屏也缩成整周 7 列概览（双指捏合切换）；false 回到一屏一天
   const [overview, setOverview] = useState(false);
+
+  /** 悬停在空白格上时，显示的时间提示（吸附到 5 分钟）与光标坐标 */
+  const [hover, setHover] = useState<{ date: string; min: number; x: number; y: number } | null>(
+    null,
+  );
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const resizeObs = useRef<ResizeObserver | null>(null);
@@ -356,20 +361,14 @@ export default function Planner() {
     });
   }, []);
 
-  /** 点空白新建：默认开始时间见 defaultNewStart（点在半小时格内紧接上一条 → 沿用它的结束时间；
-   *  离得远 → 按点击处的整点/半点）。刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
+  /** 点空白新建：默认开始时间按点击处吸附到 5 分钟（和悬停提示一致，所见即所点）。
+   *  刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
   const handleBlank = useCallback(
     (date: string, hour: number, atMin?: number) => {
       if (consumeMarqueeClick()) return;
-      const clickMin = atMin ?? hour * 60;
-      let prevEnd: number | null = null;
-      for (const b of board.find((d) => d.date === date)?.blocks ?? []) {
-        const e = toMin(b.end);
-        if (!Number.isNaN(e) && e <= clickMin && (prevEnd === null || e > prevEnd)) prevEnd = e;
-      }
-      openNew(date, defaultNewStart(clickMin, prevEnd));
+      openNew(date, snapNewStart(atMin ?? hour * 60));
     },
-    [board, consumeMarqueeClick, openNew],
+    [consumeMarqueeClick, openNew],
   );
   /** 拖待办落到某天某小时：打开新建弹窗，标题预填待办文字 */
   const handleDrop = useCallback(
@@ -377,6 +376,18 @@ export default function Planner() {
       openNew(date, hour * 60, text);
     },
     [openNew],
+  );
+
+  /** 指针在空白格上移动：把坐标吸附成 5 分钟，存下来给时间提示 / 指示线用 */
+  const handleHover = useCallback(
+    (date: string, atMin: number | null, x?: number, y?: number) => {
+      if (atMin === null || x === undefined || y === undefined) {
+        setHover(null);
+        return;
+      }
+      setHover({ date, min: snapNewStart(atMin), x, y });
+    },
+    [],
   );
 
   /** scope.day = 只改这一天；scope.from = 从这一天起改（拆分，过去完全不动） */
@@ -922,6 +933,8 @@ export default function Planner() {
               onDrop={handleDrop}
               onEdit={openEdit}
               onBlockDown={beginDrag}
+              onHover={handleHover}
+              hoverMin={hover?.date === date ? hover.min : null}
             />
           ))}
         </div>
@@ -1060,6 +1073,18 @@ export default function Planner() {
               撤销
             </button>
           ) : null}
+        </div>
+      )}
+
+      {/* 悬停在空白格：光标旁显示吸附到 5 分钟的时间（点下去就按这个时间开始） */}
+      {hover && !tip && !sheet && (
+        <div
+          className="pointer-events-none fixed z-[60]"
+          style={{ left: hover.x + 14, top: hover.y - 14 }}
+        >
+          <span className="rounded-md border border-zinc-600/70 bg-zinc-900/95 px-2 py-0.5 text-[11px] font-semibold leading-4 tabular-nums text-emerald-300 shadow-lg shadow-black/50">
+            {fromMin(hover.min)}
+          </span>
         </div>
       )}
     </div>

@@ -6,11 +6,9 @@ import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@
 import {
   movesByPartEquip,
   rankMovesByFreq,
-  groupSameSets,
   loadKindOf,
   setVolume,
   weightFieldLabel,
-  weightDisplay,
   EQUIPMENT_GROUP_KEYS,
   PARTS,
   type PartKey,
@@ -29,53 +27,6 @@ type SetRow = {
   done_at: string;
 };
 
-const REST_PRESETS = [60, 90, 120, 180];
-
-function num(v: string): number {
-  const n = Number.parseFloat(v);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function mmss(sec: number): string {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function hhmm(d = new Date()): string {
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-/** 休息结束的提示音：两声 880Hz + 手机震动 */
-function beep() {
-  try {
-    const Ctx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (Ctx) {
-      const ctx = new Ctx();
-      const t0 = ctx.currentTime;
-      [0, 0.35].forEach((off) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = 880;
-        gain.gain.setValueAtTime(0.0001, t0 + off);
-        gain.gain.exponentialRampToValueAtTime(0.3, t0 + off + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.3);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t0 + off);
-        osc.stop(t0 + off + 0.32);
-      });
-      setTimeout(() => void ctx.close(), 1500);
-    }
-  } catch {
-    // 没有音频权限就静默，别打断训练
-  }
-  navigator.vibrate?.([220, 120, 220]);
-}
-
 export default function TrainingLog() {
   const [today, setToday] = useState("");
   /** 当前周所在周一（YYYY-MM-DD），周视图按它定位整周 */
@@ -90,23 +41,8 @@ export default function TrainingLog() {
   const [historyDays, setHistoryDays] = useState<Record<string, number>>({});
   const [addCounts, setAddCounts] = useState<Record<string, number>>({});
 
-  /** 哪些「完全一样的连续组」被展开了；默认收起，只显示 ×N 的缩略行 */
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-
-  const [restSec, setRestSec] = useState(90);
-  /** 做完一组是否自动起休息倒计时；默认关 —— 补录时不该被打扰 */
-  const [autoRest, setAutoRest] = useState(false);
-
-  const [rest, setRest] = useState<{
-    rowId: number;
-    name: string;
-    endAt: number;
-    total: number;
-  } | null>(null);
-  const [leftSec, setLeftSec] = useState(0);
   const [hint, setHint] = useState<{ rowId: number; text: string } | null>(null);
 
-  const doneAtRef = useRef<Record<string, number>>({});
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
   // ---------- 日期 / 偏好 ----------
@@ -114,13 +50,6 @@ export default function TrainingLog() {
     const d = todayYmd(new Date());
     setToday(d);
     setMonday(mondayOf(d));
-    try {
-      setAutoRest(localStorage.getItem("i:fit:autorest") === "1");
-      const s = Number(localStorage.getItem("i:fit:restsec"));
-      if (REST_PRESETS.includes(s)) setRestSec(s);
-    } catch {
-      // 忽略
-    }
   }, []);
 
   // 本机「加动作」计数：服务端统计只算已经落库的组，待开始的动作先靠它补上
@@ -188,8 +117,6 @@ export default function TrainingLog() {
     } catch {
       setPending({});
     }
-    setRest(null);
-    doneAtRef.current = {};
   }, [monday]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const savePending = useCallback((date: string, list: string[]) => {
@@ -200,27 +127,6 @@ export default function TrainingLog() {
       // 隐私模式
     }
   }, []);
-
-  function toggleAutoRest() {
-    setAutoRest((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("i:fit:autorest", next ? "1" : "0");
-      } catch {
-        // 忽略
-      }
-      return next;
-    });
-  }
-
-  function chooseRest(s: number) {
-    setRestSec(s);
-    try {
-      localStorage.setItem("i:fit:restsec", String(s));
-    } catch {
-      // 忽略
-    }
-  }
 
   // ---------- 数据 ----------
   const load = useCallback(async (from: string, to: string) => {
@@ -244,17 +150,6 @@ export default function TrainingLog() {
     window.addEventListener(UNDO_EVENT, onUndo);
     return () => window.removeEventListener(UNDO_EVENT, onUndo);
   }, [monday, load]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    for (const r of rows) {
-      if (doneAtRef.current[r.exercise_name] || !r.done_at) continue;
-      const [h, m] = r.done_at.split(":").map(Number);
-      if (!Number.isFinite(h) || !Number.isFinite(m)) continue;
-      const d = new Date();
-      d.setHours(h, m, 0, 0);
-      doneAtRef.current[r.exercise_name] = d.getTime();
-    }
-  }, [rows]);
 
   /** 整周数据按日期分组；再按动作名聚合 */
   const byDate = useMemo(() => {
@@ -288,22 +183,7 @@ export default function TrainingLog() {
     [days, byDate, pending],
   );
 
-  // ---------- 休息倒计时 ----------
-  useEffect(() => {
-    if (!rest) return;
-    const tick = () => {
-      const remain = Math.max(0, Math.ceil((rest.endAt - Date.now()) / 1000));
-      setLeftSec(remain);
-      if (remain === 0) {
-        setRest(null);
-        beep();
-      }
-    };
-    tick();
-    const id = setInterval(tick, 250);
-    return () => clearInterval(id);
-  }, [rest]);
-
+  // ---------- 动作 ----------
   useEffect(() => {
     const t = timers.current;
     return () => {
@@ -311,7 +191,6 @@ export default function TrainingLog() {
     };
   }, []);
 
-  // ---------- 动作 ----------
   function addExercise(date: string, name: string) {
     const n = name.trim();
     if (!n) return;
@@ -389,7 +268,6 @@ export default function TrainingLog() {
     const drop = list.slice(want);
     const dropIds = drop.map((r) => r.id);
     setRows((prev) => prev.filter((r) => !dropIds.includes(r.id)));
-    if (rest && dropIds.includes(rest.rowId)) setRest(null);
     if (hint && dropIds.includes(hint.rowId)) setHint(null);
     const group = newUndoGroup();
     for (const id of dropIds) {
@@ -400,42 +278,7 @@ export default function TrainingLog() {
     }
   }
 
-  /** 做完这一组：记时间；开了自动休息才起倒计时 */
-  function finishSet(row: SetRow) {
-    const cardio = loadKindOf(row.exercise_name) === "cardio";
-    // 有氧填的是时长（分钟），其余填次数；辅助/自重同样按次数记
-    const ok = cardio ? num(row.weight) > 0 : num(row.reps) > 0;
-    if (!ok) {
-      setHint({
-        rowId: row.id,
-        text: cardio ? "时长要填大于 0 的分钟数" : "次数要填大于 0 的数",
-      });
-      return;
-    }
-    setHint(null);
-    const t = hhmm();
-    const prevDone = doneAtRef.current[row.exercise_name];
-    const gap = prevDone ? Math.round((Date.now() - prevDone) / 1000) : 0;
-    const restTaken = gap > 0 && gap < 3600 ? gap : 0;
-
-    setRows((p) => p.map((r) => (r.id === row.id ? { ...r, done_at: t, rest_sec: restTaken } : r)));
-    doneAtRef.current[row.exercise_name] = Date.now();
-    void fetch("/api/exercise-sets", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: row.id, doneAt: t }),
-    }).catch(() => {});
-
-    if (autoRest) {
-      setRest({
-        rowId: row.id,
-        name: row.exercise_name,
-        endAt: Date.now() + restSec * 1000,
-        total: restSec,
-      });
-    }
-  }
-
+  /** 改重量/次数：先更新界面，再 600ms 防抖落库 */
   function editSet(row: SetRow, patch: Partial<Pick<SetRow, "weight" | "reps">>) {
     setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
     if (hint?.rowId === row.id) setHint(null);
@@ -454,7 +297,6 @@ export default function TrainingLog() {
     clearTimeout(timers.current[id]);
     delete timers.current[id];
     setRows((prev) => prev.filter((r) => r.id !== id));
-    if (rest?.rowId === id) setRest(null);
     if (hint?.rowId === id) setHint(null);
     await fetch(`/api/exercise-sets?id=${id}`, { method: "DELETE" }).catch(() => {});
   }
@@ -462,7 +304,6 @@ export default function TrainingLog() {
   async function removeExercise(date: string, name: string) {
     savePending(date, (pending[date] ?? []).filter((x) => x !== name));
     setRows((prev) => prev.filter((r) => !(r.date === date && r.exercise_name === name)));
-    if (rest?.name === name) setRest(null);
     await fetch(`/api/exercise-sets?date=${date}&name=${encodeURIComponent(name)}`, {
       method: "DELETE",
     }).catch(() => {});
@@ -476,89 +317,25 @@ export default function TrainingLog() {
         <div
           className={`grid items-center gap-2 px-3 py-1.5 hover:bg-zinc-900/40 ${
             cardio
-              ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
-              : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
+              ? "grid-cols-[32px_minmax(0,1fr)_32px]"
+              : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_32px]"
           }`}
         >
           <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
           <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
           {!cardio && <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />}
-          <span className="text-[11px] tabular-nums text-zinc-600">{r.done_at || "—"}</span>
-          <span className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={() => finishSet(r)}
-              title="做完这组"
-              className={`rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
-                r.done_at
-                  ? "text-emerald-500 hover:bg-emerald-500/10"
-                  : "text-zinc-500 hover:bg-zinc-800 hover:text-emerald-400"
-              }`}
-            >
-              做完
-            </button>
-            <button
-              type="button"
-              onClick={() => void removeSet(r.id)}
-              aria-label="删掉这一组"
-              className="rounded px-1 text-zinc-700 transition-colors hover:text-red-400"
-            >
-              ×
-            </button>
-          </span>
+          <button
+            type="button"
+            onClick={() => void removeSet(r.id)}
+            aria-label="删掉这一组"
+            className="mx-auto flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
+          >
+            ×
+          </button>
         </div>
 
         {hint?.rowId === r.id && (
           <p className="px-3 pb-1.5 text-[11px] text-amber-400">{hint.text}</p>
-        )}
-
-        {rest && rest.rowId === r.id && (
-          <div className="border-t border-emerald-900/50 bg-emerald-500/[0.07] px-3 py-2">
-            <div className="flex items-center gap-3">
-              <span
-                className={`text-xl font-bold tabular-nums ${
-                  leftSec <= 3 ? "text-amber-400" : "text-emerald-400"
-                }`}
-              >
-                {mmss(leftSec)}
-              </span>
-              <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-200 ease-linear"
-                  style={{
-                    width: `${rest.total ? (leftSec / rest.total) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-              <span className="flex shrink-0 gap-1">
-                {REST_PRESETS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => {
-                      chooseRest(s);
-                      setRest({
-                        rowId: r.id,
-                        name,
-                        endAt: Date.now() + s * 1000,
-                        total: s,
-                      });
-                    }}
-                    className="rounded px-1 text-[10px] tabular-nums text-zinc-600 transition-colors hover:text-zinc-300"
-                  >
-                    {s}s
-                  </button>
-                ))}
-              </span>
-              <button
-                type="button"
-                onClick={() => setRest(null)}
-                className="shrink-0 rounded-md border border-zinc-700 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
-              >
-                跳过
-              </button>
-            </div>
-          </div>
         )}
       </div>
     );
@@ -599,43 +376,6 @@ export default function TrainingLog() {
           </div>
 
           <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
-            {/* 休息设置 */}
-            <div className="flex items-center gap-1.5">
-              <span className="hidden text-[11px] text-zinc-500 xl:inline">做完自动休息</span>
-              <button
-                type="button"
-                onClick={toggleAutoRest}
-                aria-pressed={autoRest}
-                aria-label="做完自动休息"
-                className={`relative h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${
-                  autoRest ? "bg-emerald-500" : "bg-zinc-700"
-                }`}
-              >
-                <span
-                  className={`block h-4 w-4 rounded-full bg-zinc-950 shadow transition-transform duration-200 ${
-                    autoRest ? "translate-x-4" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-            <div className="hidden items-center gap-1 border-l border-zinc-800 pl-2 sm:flex">
-              <span className="hidden text-[10px] text-zinc-600 xl:inline">休息</span>
-              {REST_PRESETS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => chooseRest(s)}
-                  className={`rounded-md px-1.5 py-1 text-[11px] tabular-nums transition-colors ${
-                    restSec === s
-                      ? "bg-zinc-800 text-emerald-400"
-                      : "text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
-                  }`}
-                >
-                  {s}s
-                </button>
-              ))}
-            </div>
-
             <AddExerciseMenu
               days={days}
               today={today}
@@ -758,71 +498,21 @@ export default function TrainingLog() {
                               </button>
                             </div>
 
-                            {/* 列头：有氧只记时长，不显示重量/次数 */}
+                            {/* 列头：有氧只记时长，不显示次数；和下面每组同一套列，数字严格对齐 */}
                             <div
                               className={`grid items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600 ${
                                 cardio
-                                  ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
-                                  : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
+                                  ? "grid-cols-[32px_minmax(0,1fr)_32px]"
+                                  : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_32px]"
                               }`}
                             >
                               <span>组</span>
-                              <span>{weightFieldLabel(name)}</span>
-                              {!cardio && <span>次数</span>}
-                              <span>时间</span>
+                              <span className="px-1.5">{weightFieldLabel(name)}</span>
+                              {!cardio && <span className="px-1.5">次数</span>}
                               <span />
                             </div>
 
-                            {groupSameSets(glist).map((g) => {
-                              const key = `${name}:${g.rows[0].id}`;
-                              const open = openGroups[key] === true;
-                              if (g.rows.length === 1) {
-                                return renderSetRow(g.rows[0], g.start, name);
-                              }
-                              return (
-                                <div key={key}>
-                                  {/* 完全一样的连续组收成一行：显示「1-4 / 重量 / 次数 / ×4 组」，点开才逐组编辑 */}
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setOpenGroups((prev) => ({ ...prev, [key]: !open }))
-                                    }
-                                    title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
-                                    className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60 ${
-                                      cardio
-                                        ? "grid-cols-[38px_minmax(0,1fr)_48px_auto]"
-                                        : "grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)_48px_auto]"
-                                    }`}
-                                  >
-                                    <span className="text-[11px] tabular-nums text-zinc-500">
-                                      {g.start + 1}-{g.start + g.rows.length}
-                                    </span>
-                                    <span className="truncate text-sm tabular-nums text-zinc-200">
-                                      {weightDisplay(name, g.weight)}
-                                    </span>
-                                    {!cardio && (
-                                      <span className="truncate text-sm tabular-nums text-zinc-200">
-                                        {g.reps || "—"}
-                                      </span>
-                                    )}
-                                    <span className="text-[11px] tabular-nums text-zinc-600">
-                                      {g.rows[g.rows.length - 1].done_at || "—"}
-                                    </span>
-                                    <span className="flex items-center justify-end gap-1.5">
-                                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
-                                        ×{g.rows.length}
-                                      </span>
-                                      <span className="text-[10px] text-zinc-500">
-                                        {open ? "收起" : "展开"}
-                                      </span>
-                                    </span>
-                                  </button>
-
-                                  {open &&
-                                    g.rows.map((r, k) => renderSetRow(r, g.start + k, name))}
-                                </div>
-                              );
-                            })}
+                            {glist.map((r, i) => renderSetRow(r, i, name))}
 
                             <SetCountBar
                               current={glist.length}
