@@ -1161,21 +1161,20 @@ export function setVolume(name: string, weight: string, reps: string): number {
   return w * r;
 }
 
-/** 训练记录里「重量」列的表头文案 */
+/** 训练记录里「重量」列的表头文案：除辅助/有氧外一律「重量kg」 */
 export function weightFieldLabel(name: string): string {
   switch (loadKindOf(name)) {
     case "cardio":
       return "时长min";
     case "assisted":
       return "辅助kg";
-    case "bodyweight":
-      return "加重kg";
     default:
       return "重量kg";
   }
 }
 
-/** 折叠行里显示的重量文案：自重 / +加重 / 辅助 40 / 原样 */
+/** 重量文案：0 / 空 = 自重，其余原样数字（不带 +）；辅助保留「辅助 N」。
+ *  折叠行和单组行必须共用同一套语义，否则同一动作里会出现「+30」和「60」混排。 */
 export function weightDisplay(name: string, weight: string): string {
   const w = weight.trim();
   switch (loadKindOf(name)) {
@@ -1183,10 +1182,8 @@ export function weightDisplay(name: string, weight: string): string {
       return w || "—";
     case "assisted":
       return w ? `辅助 ${w}` : "—";
-    case "bodyweight":
-      return w && Number(w) > 0 ? `+${w}` : "自重";
     default:
-      return w || "—";
+      return w && Number(w) > 0 ? w : "自重";
   }
 }
 

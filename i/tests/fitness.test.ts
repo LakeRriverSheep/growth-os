@@ -468,16 +468,21 @@ test("容量：辅助 40kg × 10 次 = 0；自重只算额外加重", () => {
   assert.equal(setVolume("跑步机（爬坡快走）", "30", ""), 0);
 });
 
-test("表头/显示文案：辅助显示「辅助kg」，自重显示「自重」", () => {
+test("表头/显示文案：列头统一「重量kg」，无加号，0 = 自重", () => {
   assert.equal(weightFieldLabel("辅助引体向上（器械）"), "辅助kg");
-  assert.equal(weightFieldLabel("引体向上（宽握）"), "加重kg");
+  assert.equal(weightFieldLabel("引体向上（宽握）"), "重量kg");
+  assert.equal(weightFieldLabel("臀桥"), "重量kg");
   assert.equal(weightFieldLabel("杠铃平板卧推"), "重量kg");
   assert.equal(weightFieldLabel("跑步机（爬坡快走）"), "时长min");
 
   assert.equal(weightDisplay("辅助引体向上（器械）", "40"), "辅助 40");
+  assert.equal(weightDisplay("辅助引体向上（器械）", "0"), "辅助 0"); // 辅助不受 0→自重 影响
   assert.equal(weightDisplay("引体向上（宽握）", ""), "自重");
-  assert.equal(weightDisplay("引体向上（宽握）", "10"), "+10");
+  assert.equal(weightDisplay("引体向上（宽握）", "0"), "自重");
+  assert.equal(weightDisplay("引体向上（宽握）", "10"), "10"); // 不再有 +
   assert.equal(weightDisplay("杠铃平板卧推", "40"), "40");
+  assert.equal(weightDisplay("杠铃平板卧推", "0"), "自重");
+  assert.equal(weightDisplay("杠铃平板卧推", ""), "自重");
 });
 
 test("辅助器械动作进对应部位，起始重量提示不说成负重", () => {

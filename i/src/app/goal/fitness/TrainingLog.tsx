@@ -364,7 +364,11 @@ export default function TrainingLog() {
           }`}
         >
           <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
-          <NumInput value={r.weight} onCommit={(v) => commitSet(r, { weight: v })} />
+          <NumInput
+            value={r.weight}
+            zeroText={cardio || loadKindOf(name) === "assisted" ? undefined : "自重"}
+            onCommit={(v) => commitSet(r, { weight: v })}
+          />
           {!cardio && <NumInput value={r.reps} onCommit={(v) => commitSet(r, { reps: v })} />}
           <div className="flex items-center justify-end gap-1">
             <button
@@ -694,23 +698,13 @@ function SetCountBar({
   }
 
   const numInput =
-    "w-16 rounded bg-transparent px-1.5 py-1 text-center text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-700 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500";
+    "w-16 rounded-lg bg-zinc-950/60 px-2 py-1.5 text-center text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 hover:bg-zinc-800 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500";
 
+  // 与全站 iOS 卡片语言一致：圆角淡卡片、左右分区、绿色强调按钮（同顶栏「＋ 加动作」）
   return (
-    <div className="border-t border-zinc-800/40 bg-zinc-900/20">
-      <div className="flex items-center justify-center gap-1 py-1.5">
+    <div className="px-3 pb-2 pt-1.5">
+      <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-1.5">
         <span className="text-[11px] text-zinc-500">组数</span>
-        <button
-          type="button"
-          aria-label="减一组"
-          onClick={() => {
-            setDraft(null);
-            if (current > 0) onSet(current - 1);
-          }}
-          className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          −
-        </button>
         <input
           value={draft ?? String(current)}
           onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
@@ -722,21 +716,34 @@ function SetCountBar({
           }}
           inputMode="numeric"
           aria-label="组数"
-          className="w-10 rounded bg-transparent px-1 py-0.5 text-center text-sm font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
+          className="w-9 rounded-lg bg-transparent py-0.5 text-center text-base font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
         />
-        <button
-          type="button"
-          aria-label="加一组（可指定重量次数）"
-          onClick={openAdd}
-          className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          ＋
-        </button>
         <span className="text-[11px] text-zinc-600">组</span>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="减一组"
+            onClick={() => {
+              setDraft(null);
+              if (current > 0) onSet(current - 1);
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            aria-label="加一组（可指定重量次数）"
+            onClick={openAdd}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-base font-semibold leading-none text-zinc-950 transition-colors hover:bg-emerald-400"
+          >
+            ＋
+          </button>
+        </div>
       </div>
 
       {adding && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5 border-t border-zinc-800/40 px-3 py-2">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3 py-2">
           <span className="text-[11px] text-zinc-500">新组</span>
           <input
             autoFocus
@@ -768,23 +775,25 @@ function SetCountBar({
               />
             </>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              onAddWith(w, cardio ? "" : r);
-              setAdding(false);
-            }}
-            className="rounded-md bg-emerald-500 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
-          >
-            添加
-          </button>
-          <button
-            type="button"
-            onClick={() => setAdding(false)}
-            className="rounded-md px-2 py-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
-          >
-            取消
-          </button>
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                onAddWith(w, cardio ? "" : r);
+                setAdding(false);
+              }}
+              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+            >
+              添加
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdding(false)}
+              className="rounded-lg px-2 py-1.5 text-xs text-zinc-500 transition-colors hover:text-zinc-200"
+            >
+              取消
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -794,15 +803,30 @@ function SetCountBar({
 /** 行内数字框：平时像文本，点一下就能改。
  *  输入时只改本地草稿、不通知父组件——这样「相同组折叠」不会在打字中途重算把输入框弹掉，
  *  失焦/回车才提交一次（改完再分组）。 */
-function NumInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+function NumInput({
+  value,
+  onCommit,
+  zeroText,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  /** 0 / 空时非编辑态显示这个文案（如「自重」）；聚焦后露出原始数字以便修改 */
+  zeroText?: string;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value;
+  const [focused, setFocused] = useState(false);
+  const isZero = !!zeroText && (value.trim() === "" || Number(value) === 0);
+  const shown = draft ?? (isZero && !focused ? zeroText! : value);
   return (
     <input
       value={shown}
       onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ""))}
-      onFocus={(e) => e.target.select()}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+      }}
       onBlur={() => {
+        setFocused(false);
         if (draft !== null && draft !== value) onCommit(draft);
         setDraft(null);
       }}
