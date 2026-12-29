@@ -6,9 +6,11 @@ import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@
 import {
   movesByPartEquip,
   rankMovesByFreq,
+  groupSameSets,
   loadKindOf,
   setVolume,
   weightFieldLabel,
+  weightDisplay,
   EQUIPMENT_GROUP_KEYS,
   PARTS,
   type PartKey,
@@ -40,6 +42,9 @@ export default function TrainingLog() {
   /** 动作使用统计：历史训练里出现在多少天（服务端）+ 本机点「加动作」的次数（localStorage） */
   const [historyDays, setHistoryDays] = useState<Record<string, number>>({});
   const [addCounts, setAddCounts] = useState<Record<string, number>>({});
+
+  /** 哪些「完全一样的连续组」被展开了；默认收起，只显示 ×N 的缩略行 */
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
   const [hint, setHint] = useState<{ rowId: number; text: string } | null>(null);
 
@@ -278,19 +283,17 @@ export default function TrainingLog() {
     }
   }
 
-  /** 改重量/次数：先更新界面，再 600ms 防抖落库 */
-  function editSet(row: SetRow, patch: Partial<Pick<SetRow, "weight" | "reps">>) {
+  /** 改重量/次数：提交（在输入框失焦/回车时调用）。输入过程不更新 rows，
+   *  这样「相同组折叠」不会在打字中途重算把输入框弹掉，改完再分组。 */
+  function commitSet(row: SetRow, patch: Partial<Pick<SetRow, "weight" | "reps">>) {
     setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
     if (hint?.rowId === row.id) setHint(null);
     clearTimeout(timers.current[row.id]);
-    const next = { ...row, ...patch };
-    timers.current[row.id] = setTimeout(() => {
-      void fetch("/api/exercise-sets", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: row.id, weight: next.weight, reps: next.reps }),
-      }).catch(() => {});
-    }, 600);
+    void fetch("/api/exercise-sets", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: row.id, weight: patch.weight ?? row.weight, reps: patch.reps ?? row.reps }),
+    }).catch(() => {});
   }
 
   async function removeSet(id: number) {
@@ -322,8 +325,8 @@ export default function TrainingLog() {
           }`}
         >
           <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
-          <NumInput value={r.weight} onChange={(v) => editSet(r, { weight: v })} />
-          {!cardio && <NumInput value={r.reps} onChange={(v) => editSet(r, { reps: v })} />}
+          <NumInput value={r.weight} onCommit={(v) => commitSet(r, { weight: v })} />
+          {!cardio && <NumInput value={r.reps} onCommit={(v) => commitSet(r, { reps: v })} />}
           <button
             type="button"
             onClick={() => void removeSet(r.id)}
@@ -512,7 +515,53 @@ export default function TrainingLog() {
                               <span />
                             </div>
 
-                            {glist.map((r, i) => renderSetRow(r, i, name))}
+                            {groupSameSets(glist).map((g) => {
+                              const key = `${name}:${g.rows[0].id}`;
+                              const open = openGroups[key] === true;
+                              if (g.rows.length === 1) {
+                                return renderSetRow(g.rows[0], g.start, name);
+                              }
+                              return (
+                                <div key={key}>
+                                  {/* 完全一样的连续组收成一行：显示「1-3 / 15kg / 10 / ×3」，点开才逐组编辑 */}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenGroups((prev) => ({ ...prev, [key]: !open }))
+                                    }
+                                    title={open ? "收起这几组" : "展开查看 / 编辑这几组"}
+                                    className={`grid w-full items-center gap-2 border-b border-zinc-800/40 bg-zinc-900/25 px-3 py-1.5 text-left transition-colors hover:bg-zinc-900/60 ${
+                                      cardio
+                                        ? "grid-cols-[32px_minmax(0,1fr)_auto]"
+                                        : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                                    }`}
+                                  >
+                                    <span className="text-[11px] tabular-nums text-zinc-500">
+                                      {g.start + 1}-{g.start + g.rows.length}
+                                    </span>
+                                    <span className="truncate px-1.5 text-sm tabular-nums text-zinc-200">
+                                      {weightDisplay(name, g.weight)}
+                                    </span>
+                                    {!cardio && (
+                                      <span className="truncate px-1.5 text-sm tabular-nums text-zinc-200">
+                                        {g.reps || "—"}
+                                      </span>
+                                    )}
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
+                                        ×{g.rows.length}
+                                      </span>
+                                      <span className="text-[10px] text-zinc-500">
+                                        {open ? "收起" : "展开"}
+                                      </span>
+                                    </span>
+                                  </button>
+
+                                  {open &&
+                                    g.rows.map((r, k) => renderSetRow(r, g.start + k, name))}
+                                </div>
+                              );
+                            })}
 
                             <SetCountBar
                               current={glist.length}
@@ -588,14 +637,27 @@ function SetCountBar({ current, onSet }: { current: number; onSet: (n: number) =
   );
 }
 
-/** 行内数字框：平时像文本，点一下就能改 */
-function NumInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** 行内数字框：平时像文本，点一下就能改。
+ *  输入时只改本地草稿、不通知父组件——这样「相同组折叠」不会在打字中途重算把输入框弹掉，
+ *  失焦/回车才提交一次（改完再分组）。 */
+function NumInput({ value, onCommit }: { value: string; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value;
   return (
     <input
-      value={value}
-      onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
+      value={shown}
+      onChange={(e) => setDraft(e.target.value.replace(/[^\d.]/g, ""))}
+      onFocus={(e) => e.target.select()}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onCommit(draft);
+        setDraft(null);
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        if (e.key === "Escape") {
+          setDraft(null);
+          (e.target as HTMLInputElement).blur();
+        }
       }}
       inputMode="decimal"
       placeholder="—"
