@@ -19,6 +19,7 @@ import {
   FULL_RANGE,
   KIND_META,
   buildDay,
+  defaultNewStart,
   hoursInRange,
   pctHeight,
   pctTop,
@@ -355,18 +356,18 @@ export default function Planner() {
     });
   }, []);
 
-  /** 点空白：默认从所点整点开始；如果点在某个日程下方，默认开始时间取时间上最近的上一条日程的结束时间。
-   *  刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
+  /** 点空白新建：默认开始时间见 defaultNewStart（点在半小时格内紧接上一条 → 沿用它的结束时间；
+   *  离得远 → 按点击处的整点/半点）。刚框选完 / 刚清空选择的那一下要吃掉，别弹新建窗 */
   const handleBlank = useCallback(
     (date: string, hour: number, atMin?: number) => {
       if (consumeMarqueeClick()) return;
       const clickMin = atMin ?? hour * 60;
-      let prevEnd = -1;
+      let prevEnd: number | null = null;
       for (const b of board.find((d) => d.date === date)?.blocks ?? []) {
         const e = toMin(b.end);
-        if (!Number.isNaN(e) && e <= clickMin && e > prevEnd) prevEnd = e;
+        if (!Number.isNaN(e) && e <= clickMin && (prevEnd === null || e > prevEnd)) prevEnd = e;
       }
-      openNew(date, prevEnd >= 0 ? prevEnd : hour * 60);
+      openNew(date, defaultNewStart(clickMin, prevEnd));
     },
     [board, consumeMarqueeClick, openNew],
   );

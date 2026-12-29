@@ -175,6 +175,22 @@ export function snapDropStart(
   return Math.max(range.startMin, Math.min(maxStart, s));
 }
 
+/** 点空白新建日程时，默认开始时间的吸附步长：整点或半点 */
+export const NEW_START_STEP_MIN = 30;
+
+/** 点时间轴空白处新建日程：默认开始时间（分钟）。按两层规则定：
+ *  1) 基准 = 点击位置向下取整到半小时（:00 / :30）——新日程落在「你点的那一格的格头」；
+ *  2) 如果上一条日程的结束时间**也落在这同一个半小时格里**（比基准晚、且不晚于点击处），
+ *     说明是紧挨着它往后排，就沿用它的结束时间（允许 13:25 这种非整点）。
+ *  所以点得离上一条日程很远时不会被拽回它的结束时间，而是按点击处的整点/半点来。
+ *  例：上一条 12:00–13:00 → 点 13:05 得 13:00（同一格，紧接）；点 15:20 得 15:00；点 15:40 得 15:30。
+ *      上一条 12:00–12:20 → 点 12:25 得 12:20（同一格）；点 12:40 得 12:30。 */
+export function defaultNewStart(clickMin: number, prevEndMin: number | null): number {
+  const slot = Math.floor(clickMin / NEW_START_STEP_MIN) * NEW_START_STEP_MIN;
+  if (prevEndMin !== null && prevEndMin <= clickMin && prevEndMin > slot) return prevEndMin;
+  return Math.max(DAY_START_MIN, slot);
+}
+
 /** 把 [start,end] 钳到时间轴内；完全在轴外返回 null */
 export function axisRange(start: string, end: string): { s: number; e: number } | null {
   let s = toMin(start);

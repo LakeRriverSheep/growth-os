@@ -13,6 +13,8 @@ import {
 import {
   axisRange,
   buildDay,
+  defaultNewStart,
+  DAY_START_MIN,
   layoutColumn,
   MIN_BLOCK_PX,
   parityLabel,
@@ -586,4 +588,39 @@ test("splitSeriesAt：不是系列中间 / 星期几不匹配 / 超出截止 →
     splitSeriesAt({ date: "2026-09-15", until: "2026-12-01", weekly: true }, "2026-12-08", true),
     null,
   );
+});
+
+// ── 点空白新建：默认开始时间 ──────────────────────────────────
+test("defaultNewStart：前面没有日程 / 上一条离得远 → 点击处的整点或半点", () => {
+  assert.equal(defaultNewStart(15 * 60 + 20, null), 15 * 60); // 15:20 → 15:00
+  assert.equal(defaultNewStart(15 * 60 + 40, null), 15 * 60 + 30); // 15:40 → 15:30
+  assert.equal(defaultNewStart(15 * 60, null), 15 * 60); // 正好整点
+  assert.equal(defaultNewStart(15 * 60 + 30, null), 15 * 60 + 30); // 正好半点
+  assert.equal(defaultNewStart(30, null), DAY_START_MIN); // 轴前钳到 06:00
+});
+
+test("defaultNewStart：离上一条很远时，不再被拽回上一条的结束时间", () => {
+  // 上一条 12:00–13:00，点 15:20 / 15:40（截图里的缺陷场景）→ 15:00 / 15:30，而不是 13:00
+  assert.equal(defaultNewStart(15 * 60 + 20, 13 * 60), 15 * 60);
+  assert.equal(defaultNewStart(15 * 60 + 40, 13 * 60), 15 * 60 + 30);
+  // 上一条 12:00–12:20，点 12:40（已经出了 12:00–12:30 这半格）→ 12:30，而不是 12:20
+  assert.equal(defaultNewStart(12 * 60 + 40, 12 * 60 + 20), 12 * 60 + 30);
+  // 上一条 12:00–13:00，点 13:30 / 13:31（已过半点线，按点击处取整）→ 13:30
+  assert.equal(defaultNewStart(13 * 60 + 30, 13 * 60), 13 * 60 + 30);
+  assert.equal(defaultNewStart(13 * 60 + 31, 13 * 60), 13 * 60 + 30);
+});
+
+test("defaultNewStart：紧挨着上一条（同一半小时格）→ 沿用上一条的结束时间（可非整点）", () => {
+  // 上一条 12:00–12:20，点 12:25（仍在 12:00–12:30 这半格）→ 12:20
+  assert.equal(defaultNewStart(12 * 60 + 25, 12 * 60 + 20), 12 * 60 + 20);
+  // 上一条 12:00–13:00，点 13:05 → 13:00
+  assert.equal(defaultNewStart(13 * 60 + 5, 13 * 60), 13 * 60);
+  // 上一条 14:00–15:45，点 15:50 → 15:45
+  assert.equal(defaultNewStart(15 * 60 + 50, 15 * 60 + 45), 15 * 60 + 45);
+  // 上一条 15:45 结束后 2 分钟就点，但已跨过 15:30 半点线：取整 15:30，仍不早于上一条结束
+  assert.equal(defaultNewStart(15 * 60 + 31, 15 * 60 + 29), 15 * 60 + 30);
+  // 上一条结束时间晚于点击处（例如点在同列另一条日程的左侧/上方）不参与
+  assert.equal(defaultNewStart(10 * 60 + 10, 10 * 60 + 30), 10 * 60);
+  // 轴尾：23:50 → 23:30
+  assert.equal(defaultNewStart(23 * 60 + 50, null), 23 * 60 + 30);
 });
