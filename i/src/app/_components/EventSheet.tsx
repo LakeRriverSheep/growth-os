@@ -218,11 +218,11 @@ export default function EventSheet({
         role="dialog"
         aria-modal="true"
         aria-label={state.mode === "new" ? "新建日程" : "编辑日程"}
-        className="flex w-full flex-col rounded-t-2xl border border-zinc-800 bg-zinc-900 md:min-h-[460px] md:w-[780px] md:flex-row md:rounded-2xl"
+        className="flex w-full flex-col rounded-t-2xl border border-zinc-800 bg-zinc-900 md:w-[780px] md:flex-row md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 左栏：标题 / 时间 / 分类 / 重复 / 范围 / 按钮 */}
-        <div className="min-w-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
+        <div className="flex min-w-0 flex-1 flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
         <input
           autoFocus
           value={title}
@@ -332,6 +332,9 @@ export default function EventSheet({
             {error}
           </p>
         )}
+
+        {/* 撑满剩余高度，把按钮顶到底部，左栏不再留一大块空白 */}
+        <div className="min-h-4 flex-1" />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {isEdit && !confirmDel && (
