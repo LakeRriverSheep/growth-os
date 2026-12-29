@@ -211,9 +211,10 @@ input:-webkit-autofill:focus {
 }
 .ios-page {
   width: 100%;
-  max-width: 480px;
+  /* 与内页 SITE_PAGE_CLASS(max-w-6xl) 同一宽度：首页不再像另一个网站 */
+  max-width: 1152px;
   margin: 0 auto;
-  padding: 28px 20px 0;
+  padding: 28px 24px 0;
 }
 .ios-large-title {
   margin: 4px 0 0;
@@ -243,25 +244,24 @@ input:-webkit-autofill:focus {
 }
 
 /* ── 基础组件：Inset Grouped List ──────────────────────────── */
+/* 宽屏下每行 2-3 个卡片（手机自动 1 列）；卡片语言仍用同一套 iOS token */
 .ios-group {
-  background: var(--ios-card);
-  border: 0.5px solid var(--ios-separator);
-  border-radius: var(--ios-radius-list);
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
 }
 .ios-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
-  padding: 10px 14px;
-  border-bottom: 0.5px solid var(--ios-separator);
+  min-height: 72px;
+  padding: 12px 14px;
+  background: var(--ios-card);
+  border: 0.5px solid var(--ios-separator);
+  border-radius: var(--ios-radius-list);
   text-decoration: none;
   color: var(--ios-label);
   transition: background-color 200ms var(--ios-ease);
-}
-.ios-row:last-child {
-  border-bottom: none;
 }
 .ios-row:hover {
   background: var(--ios-card-2);
@@ -336,7 +336,7 @@ input:-webkit-autofill:focus {
 
 @media (min-width: 768px) {
   .ios-page {
-    max-width: 560px;
+    /* 宽屏不再收窄到 560px；基础已与内页统一为 1152px */
     padding-top: 56px;
   }
 }

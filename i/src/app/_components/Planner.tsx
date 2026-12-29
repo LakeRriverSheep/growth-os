@@ -816,8 +816,6 @@ export default function Planner() {
             第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
           </span>
           <span className="hidden md:inline">
-            {md.getFullYear()}年{md.getMonth() + 1}月
-            <span className="mx-1.5 text-zinc-700">·</span>
             <span className="text-zinc-400">
               第 {weekNo} 周 {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
             </span>

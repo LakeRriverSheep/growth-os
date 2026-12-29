@@ -8,8 +8,11 @@ import BackButton from "./ui/BackButton";
  */
 export const SITE_HEADER_CLASS =
   "sticky top-0 z-40 border-b border-white/[0.06] bg-black/70 backdrop-blur-2xl";
+/** 顶栏通栏、箭头贴屏幕最左（不再居中收窄把箭头挤到 x=83） */
 export const SITE_HEADER_INNER_CLASS =
-  "mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center gap-3 px-4 sm:px-6";
+  "flex min-h-14 w-full flex-wrap items-center gap-3 px-2";
+/** 内容区统一容器：顶栏通栏，正文居中同一宽度 */
+export const SITE_PAGE_CLASS = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 
 export default function PageHeader({
   title,
