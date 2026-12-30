@@ -1174,7 +1174,7 @@ export function weightFieldLabel(name: string): string {
   }
 }
 
-/** 重量文案：0 / 空 = 自重，其余原样数字（不带 +）；辅助保留「辅助 N」。
+/** 重量文案：0 / 空 = 自重，其余原样数字（不带 +）；辅助也只显示数字（标题旁已有「辅助」徽标，不再重复加前缀，方便数字对齐）。
  *  折叠行和单组行必须共用同一套语义，否则同一动作里会出现「+30」和「60」混排。 */
 export function weightDisplay(name: string, weight: string): string {
   const w = weight.trim();
@@ -1182,7 +1182,7 @@ export function weightDisplay(name: string, weight: string): string {
     case "cardio":
       return w || "—";
     case "assisted":
-      return w ? `辅助 ${w}` : "—";
+      return w || "—";
     default:
       return w && Number(w) > 0 ? w : "自重";
   }
