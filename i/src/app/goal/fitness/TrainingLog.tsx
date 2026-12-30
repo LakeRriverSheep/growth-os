@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
 import BackButton from "@/app/_components/ui/BackButton";
 import { useSnapToToday } from "@/app/_components/useSnapToToday";
@@ -85,7 +86,11 @@ export default function TrainingLog() {
 
   const [hint, setHint] = useState<{ rowId: number; text: string } | null>(null);
 
+  /** 刚点「加动作」加进来的卡片（key = 日期|动作名）：挂载时播一次淡入上移，播完就摘掉，重渲染不再重复播 */
+  const [freshMoves, setFreshMoves] = useState<Record<string, true>>({});
+
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const freshTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   // ---------- 日期 / 偏好 ----------
   useEffect(() => {
@@ -228,8 +233,10 @@ export default function TrainingLog() {
   // ---------- 动作 ----------
   useEffect(() => {
     const t = timers.current;
+    const ft = freshTimers.current;
     return () => {
       for (const id of Object.values(t)) clearTimeout(id);
+      for (const id of Object.values(ft)) clearTimeout(id);
     };
   }, []);
 
@@ -238,6 +245,19 @@ export default function TrainingLog() {
     if (!n) return;
     if (groupsOf(date).some(([x]) => x === n)) return;
     savePending(date, [...(pending[date] ?? []), n]);
+    // 新卡片播一次出现动画（fadein：淡入 + 轻微上移），之后摘掉标记，避免别处重渲染时重复播
+    const key = `${date}|${n}`;
+    setFreshMoves((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+    clearTimeout(freshTimers.current[key]);
+    freshTimers.current[key] = setTimeout(() => {
+      delete freshTimers.current[key];
+      setFreshMoves((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }, 400);
     // 记一次「加动作」，下次打开选择器时常用的会排到前面
     setAddCounts((prev) => {
       const next = { ...prev, [n]: (prev[n] ?? 0) + 1 };
@@ -375,13 +395,13 @@ export default function TrainingLog() {
             onCommit={(v) => commitSet(r, { weight: v })}
           />
           {!cardio && <NumInput value={r.reps} onCommit={(v) => commitSet(r, { reps: v })} />}
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => void appendSets(r.date, name, r.weight, r.reps, 1)}
               aria-label={`按 ${r.weight} ${r.reps} 再加一组`}
               title="按这一行的数据加一组"
-              className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
             >
               ＋
             </button>
@@ -389,7 +409,7 @@ export default function TrainingLog() {
               type="button"
               onClick={() => void removeSet(r.id)}
               aria-label="删掉这一组"
-              className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
             >
               ×
             </button>
@@ -532,7 +552,15 @@ export default function TrainingLog() {
                         const kind = loadKindOf(name);
                         const cardio = kind === "cardio";
                         return (
-                          <div key={name} className="border-b border-zinc-800/60 last:border-b-0">
+                          <div
+                            key={name}
+                            className="border-b border-zinc-800/60 last:border-b-0"
+                            style={
+                              freshMoves[`${d}|${name}`]
+                                ? { animation: "fadein 160ms ease-out" }
+                                : undefined
+                            }
+                          >
                             <div className="flex items-center gap-2 px-3 py-2">
                               <h2 className="min-w-0 truncate text-[15px] font-semibold">{name}</h2>
                               {cardio && (
@@ -618,14 +646,14 @@ export default function TrainingLog() {
                                         </span>
                                       )}
                                     </button>
-                                    <div className="flex items-center justify-end gap-1">
+                                    <div className="flex items-center justify-end gap-2">
                                       {/* 按这一组的数据直接再加一组；因为按参数归组，会自动并进这一组 */}
                                       <button
                                         type="button"
                                         onClick={() => void appendSets(d, name, g.weight, g.reps, 1)}
                                         aria-label={`按 ${weightDisplay(name, g.weight)} ${g.reps} 再加一组`}
                                         title="按这一组的数据加一组"
-                                        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-emerald-500/80 transition-colors hover:bg-emerald-500/15 hover:text-emerald-300"
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
                                       >
                                         ＋
                                       </button>
@@ -634,7 +662,7 @@ export default function TrainingLog() {
                                         onClick={() => void removeGroup(g.rows)}
                                         aria-label={`删掉这 ${g.rows.length} 组`}
                                         title={`删掉这 ${g.rows.length} 组（可 Ctrl/⌘+Z 撤销）`}
-                                        className="flex h-5 w-5 items-center justify-center rounded text-sm leading-none text-zinc-600 transition-colors hover:bg-zinc-800 hover:text-red-400"
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
                                       >
                                         ×
                                       </button>
@@ -878,6 +906,71 @@ function AddExerciseMenu({
   const [part, setPart] = useState<PartKey | null>(null);
   const [equip, setEquip] = useState<EquipmentGroupKey | "全部">("全部");
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  /** compact 菜单的固定定位坐标（挂到 body 上，避免被当天卡片的 overflow-hidden 裁掉） */
+  const [compactPos, setCompactPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
+
+  // 触屏防误触：只有「按下到抬起几乎没移动」才算点击选中。
+  // 之前用 onPointerDown 直接选中，手指在列表上一滑就被判成点中，列表根本滚不动。
+  const pointerRef = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
+  /** 列表刚滚动过（含惯性滚动）：这期间的 click 当作「碰停」，不算选中 */
+  const scrollGuard = useRef(false);
+  const scrollGuardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollGuardTimer.current) clearTimeout(scrollGuardTimer.current);
+    };
+  }, []);
+
+  function onScrollPointerDown(e: ReactPointerEvent) {
+    pointerRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
+  }
+
+  function onScrollPointerMove(e: ReactPointerEvent) {
+    const p = pointerRef.current;
+    if (!p || p.id !== e.pointerId || p.moved) return;
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) p.moved = true;
+  }
+
+  /** 列表滚动时调用：滚动（含惯性）结束后 250ms 内的 click 一律忽略 */
+  function onScrollAreaScroll() {
+    scrollGuard.current = true;
+    if (scrollGuardTimer.current) clearTimeout(scrollGuardTimer.current);
+    scrollGuardTimer.current = setTimeout(() => {
+      scrollGuardTimer.current = null;
+      scrollGuard.current = false;
+    }, 250);
+  }
+
+  /** 这次 click 能不能当成真正的「点选」 */
+  function isTap() {
+    if (pointerRef.current?.moved) return false;
+    return !scrollGuard.current;
+  }
+
+  /** compact：按按钮位置算出菜单贴在哪，高度不超过视口剩余空间 */
+  function placeCompact() {
+    const el = btnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const width = 288;
+    const margin = 8;
+    const left = Math.min(
+      Math.max(margin, r.left + r.width / 2 - width / 2),
+      Math.max(margin, window.innerWidth - width - margin),
+    );
+    const top = r.bottom + 4;
+    const maxHeight = Math.max(200, Math.min(window.innerHeight * 0.7, window.innerHeight - top - margin));
+    setCompactPos({ left, top, maxHeight });
+  }
+
+  function closeMenu() {
+    setOpen(false);
+    setPart(null);
+    setEquip("全部");
+  }
 
   // 打开时初始化：非 compact 默认选今天（不在本周则第一个可选日）
   function openMenu() {
@@ -886,20 +979,36 @@ function AddExerciseMenu({
       const target = days.includes(today) ? today : days[0];
       setDate(target);
     }
+    if (compact) placeCompact();
   }
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: Event) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setPart(null);
-        setEquip("全部");
-      }
+      const t = e.target as Node;
+      // 菜单可能被 portal 到 body 上，panelRef 也要算「点在菜单里」
+      if (boxRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      closeMenu();
     };
     document.addEventListener("pointerdown", onDown, true);
     return () => document.removeEventListener("pointerdown", onDown, true);
   }, [open]);
+
+  // compact 菜单挂在 body 上：页面滚动 / 尺寸变化时收起或重新贴回按钮
+  useEffect(() => {
+    if (!open || !compact) return;
+    const onResize = () => placeCompact();
+    const onScroll = (e: Event) => {
+      if (panelRef.current?.contains(e.target as Node)) return;
+      closeMenu();
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open, compact]);
 
   const moves = useMemo(() => {
     if (!part) return [];
@@ -910,16 +1019,146 @@ function AddExerciseMenu({
   function pickMove(name: string) {
     const d = compact ? days[0] : date;
     if (d) onPick(d, name);
-    setOpen(false);
-    setPart(null);
-    setEquip("全部");
+    closeMenu();
   }
+
+  const panel = (
+    <div
+      ref={panelRef}
+      data-add-exercise-panel=""
+      style={
+        compact
+          ? {
+              position: "fixed",
+              left: compactPos?.left ?? 0,
+              top: compactPos?.top ?? 0,
+              maxHeight: compactPos?.maxHeight ?? "70vh",
+            }
+          : undefined
+      }
+      className={
+        compact
+          ? "z-50 flex w-72 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70"
+          : "absolute left-1/2 top-full z-50 mt-1 flex max-h-[70vh] w-72 -translate-x-1/2 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70"
+      }
+    >
+      {/* 第一级：日期（仅非 compact 多天时显示） */}
+      {!compact && days.length > 1 && (
+        <div className="mb-2 flex shrink-0 flex-wrap gap-1">
+          {days.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDate(d)}
+              className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
+                date === d
+                  ? "bg-emerald-500/15 text-emerald-400"
+                  : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+              }`}
+            >
+              {weekdayCn(d)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 第二级：部位 */}
+      {!part ? (
+        <div
+          onPointerDown={onScrollPointerDown}
+          onPointerMove={onScrollPointerMove}
+          onScroll={onScrollAreaScroll}
+          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain"
+        >
+          <ul>
+            {PARTS.map((p) => (
+              <li key={p}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isTap()) setPart(p);
+                  }}
+                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                >
+                  <span>{p}</span>
+                  <span className="text-[11px] text-zinc-600">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <>
+          {/* 返回部位 */}
+          <button
+            type="button"
+            onClick={() => {
+              setPart(null);
+              setEquip("全部");
+            }}
+            className="mb-1 flex shrink-0 items-center gap-1 self-start text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+          >
+            ‹ 返回部位
+          </button>
+
+          {/* 第三级：器械大类 */}
+          <div className="mb-2 flex shrink-0 flex-wrap gap-1">
+            {(["全部", ...EQUIPMENT_GROUP_KEYS] as const).map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => setEquip(e as EquipmentGroupKey | "全部")}
+                className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
+                  equip === e
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+                }`}
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+
+          {/* 动作列表：自己滚动，滑动不选中 */}
+          <div
+            onPointerDown={onScrollPointerDown}
+            onPointerMove={onScrollPointerMove}
+            onScroll={onScrollAreaScroll}
+            className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain"
+          >
+            <ul>
+              {moves.length === 0 ? (
+                <li className="px-2 py-3 text-center text-[11px] text-zinc-600">
+                  这个部位没有「{equip}」类动作
+                </li>
+              ) : (
+                moves.map((m) => (
+                  <li key={m.name}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isTap()) pickMove(m.name);
+                      }}
+                      className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                    >
+                      {m.name}
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+        </>
+      )}
+    </div>
+  );
 
   return (
     <div ref={boxRef} className="relative">
       <button
+        ref={btnRef}
         type="button"
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        onClick={() => (open ? closeMenu() : openMenu())}
         className={
           compact
             ? "shrink-0 rounded-md px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/10"
@@ -929,106 +1168,12 @@ function AddExerciseMenu({
         ＋ {compact ? "加动作" : "加动作"}
       </button>
 
-      {open && (
-        <div className="absolute left-1/2 top-full z-50 mt-1 max-h-[70vh] w-72 -translate-x-1/2 overflow-y-auto rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70">
-          {/* 第一级：日期（仅非 compact 多天时显示） */}
-          {!compact && days.length > 1 && (
-            <div className="mb-2 flex flex-wrap gap-1">
-              {days.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDate(d)}
-                  className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
-                    date === d
-                      ? "bg-emerald-500/15 text-emerald-400"
-                      : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                  }`}
-                >
-                  {weekdayCn(d)}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* 第二级：部位 */}
-          {!part ? (
-            <ul>
-              {PARTS.map((p) => (
-                <li key={p}>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      setPart(p);
-                    }}
-                    className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-                  >
-                    <span>{p}</span>
-                    <span className="text-[11px] text-zinc-600">›</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <>
-              {/* 返回部位 */}
-              <button
-                type="button"
-                onClick={() => {
-                  setPart(null);
-                  setEquip("全部");
-                }}
-                className="mb-1 flex items-center gap-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
-              >
-                ‹ 返回部位
-              </button>
-
-              {/* 第三级：器械大类 */}
-              <div className="mb-2 flex flex-wrap gap-1">
-                {(["全部", ...EQUIPMENT_GROUP_KEYS] as const).map((e) => (
-                  <button
-                    key={e}
-                    type="button"
-                    onClick={() => setEquip(e as EquipmentGroupKey | "全部")}
-                    className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
-                      equip === e
-                        ? "bg-emerald-500/15 text-emerald-400"
-                        : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                    }`}
-                  >
-                    {e}
-                  </button>
-                ))}
-              </div>
-
-              {/* 动作列表 */}
-              <ul className="max-h-64 overflow-y-auto">
-                {moves.length === 0 ? (
-                  <li className="px-2 py-3 text-center text-[11px] text-zinc-600">
-                    这个部位没有「{equip}」类动作
-                  </li>
-                ) : (
-                  moves.map((m) => (
-                    <li key={m.name}>
-                      <button
-                        type="button"
-                        onPointerDown={(e) => {
-                          e.preventDefault();
-                          pickMove(m.name);
-                        }}
-                        className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-                      >
-                        {m.name}
-                      </button>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
+      {open &&
+        (compact
+          ? compactPos && typeof document !== "undefined"
+            ? createPortal(panel, document.body)
+            : null
+          : panel)}
     </div>
   );
 }
