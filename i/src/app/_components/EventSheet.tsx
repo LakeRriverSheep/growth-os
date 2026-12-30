@@ -140,7 +140,7 @@ export default function EventSheet({
   }
 
   const timeInput =
-    "rounded-lg border border-zinc-800 bg-zinc-950 px-2 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-600 [color-scheme:dark]";
+    "min-h-10 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none focus:border-zinc-500 [color-scheme:dark]";
 
   // APG Dialog：Esc 关闭、Tab 焦点陷阱、关闭后焦点归还触发器
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -191,13 +191,14 @@ export default function EventSheet({
         role="dialog"
         aria-modal="true"
         aria-label={state.mode === "new" ? "新建日程" : "编辑日程"}
-        className="flex w-full flex-col rounded-t-2xl border border-zinc-800 bg-zinc-900 md:w-[780px] md:flex-row md:rounded-2xl"
+        className="flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-2xl border border-zinc-800 bg-zinc-900 md:w-[780px] md:flex-row md:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 左栏：标题 / 时间 / 分类 / 重复 / 范围 / 按钮 */}
         <div className="flex min-w-0 flex-1 flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4">
         <input
           autoFocus
+          aria-label="日程标题"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => {
@@ -205,19 +206,26 @@ export default function EventSheet({
             if (e.key === "Escape") onClose();
           }}
           placeholder="要做什么？"
-          className="w-full bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-600"
+          className="min-h-10 w-full bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500"
         />
 
-        <div className="mt-3 flex items-center gap-2 text-sm text-zinc-400">
-          <input type="time" value={start} onChange={(e) => changeStart(e.target.value)} className={timeInput} />
-          <span className="text-zinc-600">–</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-zinc-400">
           <input
             type="time"
+            aria-label="开始时间"
+            value={start}
+            onChange={(e) => changeStart(e.target.value)}
+            className={timeInput}
+          />
+          <span aria-hidden="true" className="text-zinc-500">–</span>
+          <input
+            type="time"
+            aria-label="结束时间"
             value={end}
             onChange={(e) => setEnd(e.target.value)}
             className={timeInput}
           />
-          <span className="ml-1 text-[11px] text-zinc-600">
+          <span className="ml-1 text-[11px] text-zinc-400">
             {viewDate}
             {isWeeklySrc && <span className="ml-1 text-zinc-500">· 每周{weekdayCn(init.date)}</span>}
           </span>
@@ -227,11 +235,13 @@ export default function EventSheet({
           {KIND_LIST.map((k) => (
             <button
               key={k}
+              type="button"
+              aria-pressed={kind === k}
               onClick={() => setKind(k)}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+              className={`flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs transition-colors ${
                 kind === k
                   ? KIND_META[k].soft
-                  : "border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-300"
+                  : "border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
               }`}
             >
               <span className={`h-2 w-2 rounded-full ${KIND_META[k].dot}`} />
@@ -241,7 +251,7 @@ export default function EventSheet({
         </div>
 
         <label
-          className={`mt-3 flex select-none items-center gap-2 text-xs text-zinc-400 ${
+          className={`mt-2 flex min-h-10 select-none items-center gap-2 text-xs text-zinc-400 ${
             isWeeklySrc && isPast ? "cursor-not-allowed opacity-50" : "cursor-pointer"
           }`}
         >
@@ -250,37 +260,41 @@ export default function EventSheet({
             checked={weekly}
             disabled={isWeeklySrc && isPast}
             onChange={(e) => setWeekly(e.target.checked)}
-            className="h-3.5 w-3.5 accent-emerald-500"
+            className="h-4 w-4 accent-emerald-500"
           />
           每周重复（按星期几）
         </label>
 
         {canScope && (
-          <div className="mt-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-2">
+          <div className="mt-2 rounded-xl border border-zinc-800 bg-zinc-950/60 p-2">
             <p className="mb-1.5 px-1 text-[11px] text-zinc-500">作用范围（保存 / 删除都用这个）</p>
-            <div className="flex gap-1">
+            <div className="flex gap-1.5">
               <button
+                type="button"
+                aria-pressed={scopeMode === "day"}
                 onClick={() => setScopeMode("day")}
-                className={`flex-1 rounded-lg px-2 py-1.5 text-xs transition-colors ${
+                className={`min-h-10 flex-1 rounded-lg px-2 py-2 text-xs transition-colors ${
                   scopeMode === "day"
                     ? "bg-amber-500/15 text-amber-300 ring-1 ring-inset ring-amber-500/40"
-                    : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
                 }`}
               >
                 仅 {monthDayCn(viewDate)} {weekdayCn(viewDate)}
               </button>
               <button
+                type="button"
+                aria-pressed={scopeMode === "from"}
                 onClick={() => setScopeMode("from")}
-                className={`flex-1 rounded-lg px-2 py-1.5 text-xs transition-colors ${
+                className={`min-h-10 flex-1 rounded-lg px-2 py-2 text-xs transition-colors ${
                   scopeMode === "from"
                     ? "bg-zinc-700/60 text-zinc-100 ring-1 ring-inset ring-zinc-500/50"
-                    : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-300"
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
                 }`}
               >
                 这天及以后
               </button>
             </div>
-            <p className="mt-1.5 px-1 text-[11px] leading-4 text-zinc-600">
+            <p className="mt-1.5 px-1 text-[11px] leading-4 text-zinc-500">
               {scopeMode === "day"
                 ? "保存或删除都只影响这一天，其他周（包括过去）保持原样"
                 : "保存或删除都从这天起生效，这天之前已经过去的保持原样"}
@@ -301,7 +315,10 @@ export default function EventSheet({
         )}
 
         {error && (
-          <p className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          >
             {error}
           </p>
         )}
@@ -312,9 +329,10 @@ export default function EventSheet({
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {isEdit && !confirmDel && (
             <button
+              type="button"
               onClick={removeConfirm}
               disabled={busy}
-              className="rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-500 transition-colors hover:border-zinc-700 hover:text-zinc-300"
+              className="min-h-10 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
             >
               删除
             </button>
@@ -323,21 +341,27 @@ export default function EventSheet({
           {isEdit && confirmDel && (
             <>
               <button
+                type="button"
                 onClick={removeConfirm}
                 disabled={busy}
-                className="rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-300 transition-colors hover:bg-red-500/20"
+                aria-busy={busy}
+                className="min-h-10 rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-xs text-red-300 transition-colors hover:bg-red-500/20"
               >
-                确认删除
-                {isWeeklySrc
-                  ? isPast || scopeMode === "day"
-                    ? `（仅 ${monthDayCn(viewDate)} ${weekdayCn(viewDate)}）`
-                    : "（这天及以后）"
-                  : ""}
+                {busy
+                  ? "删除中…"
+                  : `确认删除${
+                      isWeeklySrc
+                        ? isPast || scopeMode === "day"
+                          ? `（仅 ${monthDayCn(viewDate)} ${weekdayCn(viewDate)}）`
+                          : "（这天及以后）"
+                        : ""
+                    }`}
               </button>
               <button
+                type="button"
                 onClick={() => setConfirmDel(false)}
                 disabled={busy}
-                className="rounded-lg px-2 py-2 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                className="min-h-10 rounded-lg px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
               >
                 取消
               </button>
@@ -346,19 +370,22 @@ export default function EventSheet({
 
           {!confirmDel && (
             <button
+              type="button"
               onClick={onClose}
-              className="ml-auto rounded-lg px-3 py-2 text-xs text-zinc-400 hover:text-zinc-200"
+              className="ml-auto min-h-10 rounded-lg px-3 py-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
             >
               取消
             </button>
           )}
           {!confirmDel && (
             <button
+              type="button"
               onClick={submit}
               disabled={busy || !title.trim()}
-              className="rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition-opacity hover:opacity-90 disabled:opacity-30"
+              aria-busy={busy}
+              className="min-h-10 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-medium text-zinc-950 transition-opacity hover:opacity-90 disabled:opacity-30"
             >
-              {saveLabel}
+              {busy ? "保存中…" : saveLabel}
             </button>
           )}
         </div>
@@ -367,14 +394,17 @@ export default function EventSheet({
         {/* 右栏：备注（大块区域） */}
         <div className="flex min-h-0 flex-col border-t border-zinc-800 md:w-[340px] md:border-l md:border-t-0">
           <div className="flex items-center justify-between px-4 pb-1 pt-3">
-            <span className="text-xs font-medium text-zinc-400">备注</span>
-            <span className="text-[11px] text-zinc-600">可留空</span>
+            <label htmlFor="ev-note" className="text-xs font-medium text-zinc-400">
+              备注
+            </label>
+            <span className="text-[11px] text-zinc-500">可留空</span>
           </div>
           <textarea
+            id="ev-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="地点、要点、具体做法…"
-            className="min-h-[150px] w-full flex-1 resize-none bg-transparent px-4 py-2 text-sm leading-6 text-zinc-300 outline-none placeholder:text-zinc-700 md:min-h-0"
+            className="min-h-[150px] w-full flex-1 resize-none bg-transparent px-4 py-2 text-sm leading-6 text-zinc-300 outline-none placeholder:text-zinc-500 md:min-h-0"
           />
         </div>
       </div>

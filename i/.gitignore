@@ -42,3 +42,7 @@ next-env.d.ts
 
 # local dev database (cloud Turso is source of truth after deploy)
 /data/
+
+# local design tooling (ui-ux-pro-max skill + generated design-system), not part of the app
+/.claude/
+/design-system/

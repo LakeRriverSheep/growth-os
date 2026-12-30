@@ -44,7 +44,7 @@ export const DayHead = memo(function DayHead({
     >
       <span
         className={`text-[11px] leading-none ${
-          isToday ? "text-emerald-400" : weekend ? "text-zinc-600" : "text-zinc-500"
+          isToday ? "text-emerald-400" : weekend ? "text-zinc-500" : "text-zinc-400"
         }`}
       >
         {wd}
@@ -53,7 +53,7 @@ export const DayHead = memo(function DayHead({
         className={
           isToday
             ? "flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-emerald-500 px-1.5 text-[12px] font-semibold leading-none tabular-nums text-zinc-950"
-            : `text-[12px] leading-none tabular-nums ${weekend ? "text-zinc-600" : "text-zinc-400"}`
+            : `text-[12px] leading-none tabular-nums ${weekend ? "text-zinc-500" : "text-zinc-400"}`
         }
       >
         {monthDayCn(date)}
@@ -240,7 +240,7 @@ function DropCell({
     <button
       type="button"
       aria-label={`${date} ${hour} 点 新建日程`}
-      className="absolute inset-x-0 z-0 transition-colors hover:bg-zinc-600/20"
+      className="absolute inset-x-0 z-0 transition-colors hover:bg-zinc-600/20 focus-visible:z-20"
       style={{ top: `${pctTop(hour * 60, range)}%`, height: `${(60 / spanMin) * 100}%` }}
       onClick={(e) => {
         // 按指针在格子里的纵向位置换算分钟：默认开始时间按「整点/半点 + 格内紧接上一条」来算
@@ -291,7 +291,8 @@ function TimeBlock({
       onClick={ev ? () => onEdit(ev) : undefined}
       // 框选靠它认块：课程块不可选（库里没有它）
       data-blk={ev ? blkKey : undefined}
-      className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left transition-opacity ${
+      title={`${b.title} · ${b.start}–${b.end}${b.sub ? ` · ${b.sub}` : ""}`}
+      className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left transition-opacity focus-visible:z-20 ${
         selected ? "z-[15] ring-2 ring-emerald-400 ring-offset-1 ring-offset-zinc-950" : "z-10"
       } ${meta.bg} ${meta.edge} ${ev ? "cursor-grab active:cursor-grabbing" : "cursor-default"} ${
         dimmed ? "opacity-30" : ""
@@ -309,7 +310,7 @@ function TimeBlock({
       {oneLine ? (
         <span className="flex items-baseline gap-1.5 overflow-hidden text-[11px] leading-4">
           <span className="truncate font-semibold text-white">{b.title}</span>
-          <span className="shrink-0 tabular-nums text-white/55">
+          <span className="shrink-0 tabular-nums text-white/70">
             {b.start}–{b.end}
           </span>
         </span>
@@ -318,12 +319,12 @@ function TimeBlock({
           <span className="block truncate text-[12px] font-semibold leading-4 text-white">
             {b.title}
           </span>
-          <span className="block truncate text-[11px] leading-4 tabular-nums text-white/60">
+          <span className="block truncate text-[11px] leading-4 tabular-nums text-white/70">
             {b.start}–{b.end}
             {showAll && b.weeks ? ` · ${b.weeks}` : ""}
           </span>
           {showSub && b.sub && (
-            <span className="block truncate text-[11px] leading-4 text-white/45">{b.sub}</span>
+            <span className="block truncate text-[11px] leading-4 text-white/60">{b.sub}</span>
           )}
         </>
       )}
@@ -361,6 +362,8 @@ function GroupBlock({
 
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const wasOpen = useRef(false);
   const [pos, setPos] = useState<{
     left: number;
     top: number;
@@ -380,8 +383,8 @@ function GroupBlock({
     // 手机上一天占满整屏时，块本身就接近全宽 —— 卡片干脆贴边铺满，别留一条不对称的缝
     const nearFull = r.width > vw * 0.7;
     const width = nearFull ? vw - 4 : Math.min(Math.max(340, r.width + 10), vw - 12);
-    // 估算卡片高度：头部 42 + 每行 52
-    const estH = 42 + items.length * 52;
+    // 估算卡片高度：头部 54 + 每行 48
+    const estH = 54 + items.length * 48;
     const maxH = Math.min(Math.max(estH, r.height + 8), vh - 88);
     const minH = Math.min(r.height, maxH);
     let left = nearFull ? 2 : r.left + r.width / 2 - width / 2;
@@ -438,6 +441,19 @@ function GroupBlock({
     };
   }, [open, onToggle]);
 
+  /** 展开后把焦点交给卡片里的「收起」，关闭后还给块本身：键盘/读屏用户不会丢位置 */
+  useEffect(() => {
+    if (open && pos) {
+      if (!wasOpen.current) {
+        wasOpen.current = true;
+        closeBtnRef.current?.focus();
+      }
+    } else if (!open && wasOpen.current) {
+      wasOpen.current = false;
+      btnRef.current?.focus();
+    }
+  }, [open, pos]);
+
   return (
     <>
       <button
@@ -446,7 +462,7 @@ function GroupBlock({
         onClick={onToggle}
         title={`${items.length} 个日程，点击展开`}
         data-blk={hasEvent ? blkKey : undefined}
-        className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left ${
+        className={`absolute overflow-hidden rounded-[6px] border pl-[10px] pr-2 py-[3px] text-left focus-visible:z-20 ${
           selected
             ? "z-[15] ring-2 ring-emerald-400 ring-offset-1 ring-offset-zinc-950"
             : `z-10 ${open ? "ring-1 ring-white/50" : ""}`
@@ -463,7 +479,7 @@ function GroupBlock({
         {oneLine ? (
           <span className="flex items-baseline gap-1.5 overflow-hidden text-[11px] leading-4">
             <span className="truncate font-semibold text-white">{b.count} 个日程</span>
-            <span className="shrink-0 tabular-nums text-white/55">
+            <span className="shrink-0 tabular-nums text-white/70">
               {b.start}–{b.end}
             </span>
           </span>
@@ -473,13 +489,13 @@ function GroupBlock({
               <span className="truncate text-[12px] font-semibold leading-4 text-white">
                 {b.count} 个日程
               </span>
-              <span className="shrink-0 text-[11px] leading-4 text-white/50">点开</span>
+              <span className="shrink-0 text-[11px] leading-4 text-white/70">点开</span>
             </span>
-            <span className="block truncate text-[11px] leading-4 tabular-nums text-white/60">
+            <span className="block truncate text-[11px] leading-4 tabular-nums text-white/70">
               {b.start}–{b.end}
             </span>
             {px >= 60 && b.sub && (
-              <span className="block truncate text-[11px] leading-4 text-white/45">{b.sub}</span>
+              <span className="block truncate text-[11px] leading-4 text-white/60">{b.sub}</span>
             )}
           </>
         )}
@@ -506,20 +522,29 @@ function GroupBlock({
                   {b.start}–{b.end} · {items.length} 个
                 </span>
                 <button
+                  ref={closeBtnRef}
                   type="button"
                   onClick={onToggle}
-                  className="shrink-0 rounded px-1 text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+                  className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-2 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
                 >
                   收起
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: pos.maxH - 34 }}>
+              <div className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: pos.maxH - 53 }}>
                 {items.map((it) => (
                   <button
                     key={it.key}
                     type="button"
-                    onClick={it.event ? () => onEdit(it.event!) : undefined}
-                    className={`flex w-full items-start gap-2 px-3 py-2 text-left ${
+                    onClick={
+                      it.event
+                        ? () => {
+                            // 先收起卡片再开编辑面板，否则卡片(z-80)会盖在编辑面板(z-50)上面
+                            onToggle();
+                            onEdit(it.event!);
+                          }
+                        : undefined
+                    }
+                    className={`flex min-h-11 w-full items-start gap-2 px-3 py-2 text-left focus-visible:-outline-offset-2 ${
                       it.event ? "hover:bg-zinc-800/70" : "cursor-default"
                     }`}
                   >
@@ -527,10 +552,10 @@ function GroupBlock({
                       className={`mt-[5px] h-2 w-2 shrink-0 rounded-full ${KIND_META[it.kind].dot}`}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] font-medium leading-4 text-zinc-100">
+                      <span className="block text-[12px] font-medium leading-4 text-zinc-100 [overflow-wrap:anywhere]">
                         {it.title}
                       </span>
-                      <span className="block truncate text-[11px] leading-4 tabular-nums text-zinc-500">
+                      <span className="block text-[11px] leading-4 tabular-nums text-zinc-400 [overflow-wrap:anywhere]">
                         {it.start}–{it.end}
                         {it.weeks ? ` · ${it.weeks}` : ""}
                         {it.sub ? ` · ${it.sub}` : ""}

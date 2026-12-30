@@ -826,8 +826,8 @@ export default function Planner() {
           className="flex shrink-0 flex-col items-center justify-center border-r border-zinc-800/80"
           style={{ width: AXIS_W }}
         >
-          <span className="text-[10px] leading-3 text-zinc-600">{md.getMonth() + 1}月</span>
-          <span className="mt-0.5 text-[10px] leading-3 text-zinc-700">第{weekNo}周</span>
+          <span className="text-[10px] leading-3 text-zinc-500">{md.getMonth() + 1}月</span>
+          <span className="mt-0.5 text-[10px] leading-3 text-zinc-500">第{weekNo}周</span>
         </div>
         <div className="min-w-0 flex-1 overflow-hidden" style={{ paddingRight: layout.sbw }}>
           <div ref={headRef} className="planner-headrow flex h-full">
@@ -935,6 +935,7 @@ export default function Planner() {
       {/* 拖动中的浮动小卡片：跟着指针走，内容跟源块一致 */}
       {tip && (
         <div
+          aria-hidden="true"
           className="pointer-events-none fixed z-[60]"
           style={{ left: tip.x + 14, top: tip.y - 12 }}
         >
@@ -946,10 +947,10 @@ export default function Planner() {
             <span className="block truncate text-[12px] font-semibold leading-4 text-white">
               {tip.ev.title}
             </span>
-            <span className="block truncate text-[11px] leading-4 tabular-nums text-white/60">
+            <span className="block truncate text-[11px] leading-4 tabular-nums text-white/75">
               {fromMin(tip.target?.startMin ?? tip.origStartMin)}–
               {fromMin(Math.min((tip.target?.startMin ?? tip.origStartMin) + tip.durMin, DAY_END_MIN))}
-              <span className="ml-1 text-white/40">{tip.move ? "移动" : "复制"}</span>
+              <span className="ml-1 text-white/70">{tip.move ? "移动" : "复制"}</span>
             </span>
           </div>
         </div>
@@ -958,6 +959,7 @@ export default function Planner() {
       {/* 框选：拖出来的选框 */}
       {marqueeBox && (
         <div
+          aria-hidden="true"
           className="pointer-events-none fixed z-[65] rounded-[2px] border border-emerald-400/80 bg-emerald-400/10"
           style={{
             left: marqueeBox.left,
@@ -970,15 +972,19 @@ export default function Planner() {
 
       {/* 框选结果：已选 N 个 → 选删除范围 */}
       {selCount > 0 && (
-        <div className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-1.5 text-xs text-zinc-200 shadow-lg shadow-black/40">
-          <span className="tabular-nums">已选 {selCount} 个</span>
+        <div
+          role="group"
+          aria-label="已选日程操作"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-1.5 text-xs text-zinc-200 shadow-lg shadow-black/40"
+        >
+          <span role="status" className="tabular-nums">已选 {selCount} 个</span>
           {hasWeekly ? (
             <>
               <button
                 type="button"
                 onClick={() => void deleteSelected("one")}
                 title="每周重复的只删这一天，其他周照旧；其他日程直接删掉"
-                className="rounded-full bg-amber-500/15 px-2.5 py-1 font-medium text-amber-300 transition-colors hover:bg-amber-500/25"
+                className="min-h-9 rounded-full bg-amber-500/15 px-3 py-1.5 font-medium text-amber-300 transition-colors hover:bg-amber-500/25"
               >
                 仅删这一个
               </button>
@@ -986,7 +992,7 @@ export default function Planner() {
                 type="button"
                 onClick={() => void deleteSelected("from")}
                 title="每周重复的从这一天起不再出现（更早的保留）；其他日程直接删掉"
-                className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
+                className="min-h-9 rounded-full bg-red-500/15 px-3 py-1.5 font-medium text-red-300 transition-colors hover:bg-red-500/25"
               >
                 这个及以后
               </button>
@@ -995,7 +1001,7 @@ export default function Planner() {
             <button
               type="button"
               onClick={() => void deleteSelected("one")}
-              className="rounded-full bg-red-500/15 px-2.5 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/25"
+              className="min-h-9 rounded-full bg-red-500/15 px-3 py-1.5 font-medium text-red-300 transition-colors hover:bg-red-500/25"
             >
               删除
             </button>
@@ -1003,7 +1009,7 @@ export default function Planner() {
           <button
             type="button"
             onClick={clearSel}
-            className="rounded-full px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+            className="min-h-9 rounded-full px-3 py-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
           >
             取消
           </button>
@@ -1012,14 +1018,18 @@ export default function Planner() {
 
       {/* 拖拽复制的落点待选：只粘这一个地方，还是这一个及以后每周 */}
       {paste && (
-        <div className="fixed bottom-5 left-1/2 z-[70] flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40">
+        <div
+          role="group"
+          aria-label="粘贴日程范围"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-[70] flex w-max max-w-[calc(100vw-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-2xl border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-3 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40"
+        >
           <span className="tabular-nums">粘贴到 {paste.when}</span>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => void commitPaste(false)}
               title="只在这个时间块放这一个"
-              className="rounded-full bg-zinc-100 px-2.5 py-1 font-medium text-zinc-950 transition-opacity hover:opacity-90"
+              className="min-h-9 rounded-full bg-zinc-100 px-3 py-1.5 font-medium text-zinc-950 transition-opacity hover:opacity-90"
             >
               只这一个
             </button>
@@ -1027,14 +1037,14 @@ export default function Planner() {
               type="button"
               onClick={() => void commitPaste(true)}
               title={`从这天起每个${weekdayCn(paste.date)}都排上`}
-              className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25"
+              className="min-h-9 rounded-full bg-emerald-500/15 px-3 py-1.5 font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25"
             >
               这个及以后每周
             </button>
             <button
               type="button"
               onClick={() => setPaste(null)}
-              className="rounded-full px-2 py-1 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+              className="min-h-9 rounded-full px-3 py-1.5 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
             >
               取消
             </button>
@@ -1044,12 +1054,16 @@ export default function Planner() {
 
       {/* 落地回执 + 撤销 */}
       {toast && !paste && (
-        <div className="fixed bottom-5 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-4 py-2 text-xs text-zinc-200 shadow-lg shadow-black/40">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/[0.09] bg-[#1c1c1e]/95 backdrop-blur-2xl px-4 py-1.5 text-xs text-zinc-200 shadow-lg shadow-black/40"
+        >
           <span className="tabular-nums">{toast.text}</span>
           {toast.undoId ? (
             <button
               type="button"
-              className="shrink-0 font-medium text-emerald-400 transition-colors hover:text-emerald-300"
+              className="flex min-h-9 shrink-0 items-center rounded-full px-2.5 font-medium text-emerald-400 transition-colors hover:bg-emerald-400/10 hover:text-emerald-300"
               onClick={() => undoCopy(toast.undoId!)}
             >
               撤销
@@ -1061,6 +1075,7 @@ export default function Planner() {
       {/* 悬停在空白格：光标旁显示吸附到 5 分钟的时间（点下去就按这个时间开始） */}
       {hover && !tip && !sheet && (
         <div
+          aria-hidden="true"
           className="pointer-events-none fixed z-[60]"
           style={{ left: hover.x + 14, top: hover.y - 14 }}
         >
