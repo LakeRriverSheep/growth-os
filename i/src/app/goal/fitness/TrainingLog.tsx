@@ -1010,10 +1010,17 @@ function AddExerciseMenu({
     };
   }, [open, compact]);
 
-  const moves = useMemo(() => {
+  /** 动作分组：选中具体器械大类时是一组平铺；「全部」时按器械大类分段排好，避免各器械混在一起显得凌乱 */
+  const moveGroups = useMemo(() => {
     if (!part) return [];
-    // 常练的排前面，其次按业内热度；没有统计时就是原来的热度排序
-    return rankMovesByFreq(movesByPartEquip(part, equip), freq);
+    if (equip !== "全部") {
+      return [{ key: equip as string, label: "", moves: rankMovesByFreq(movesByPartEquip(part, equip), freq) }];
+    }
+    return EQUIPMENT_GROUP_KEYS.map((g) => ({
+      key: g as string,
+      label: g,
+      moves: rankMovesByFreq(movesByPartEquip(part, g), freq),
+    })).filter((g) => g.moves.length > 0);
   }, [part, equip, freq]);
 
   function pickMove(name: string) {
@@ -1127,22 +1134,33 @@ function AddExerciseMenu({
             className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain"
           >
             <ul>
-              {moves.length === 0 ? (
+              {moveGroups.length === 0 ? (
                 <li className="px-2 py-3 text-center text-[11px] text-zinc-600">
                   这个部位没有「{equip}」类动作
                 </li>
               ) : (
-                moves.map((m) => (
-                  <li key={m.name}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isTap()) pickMove(m.name);
-                      }}
-                      className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-                    >
-                      {m.name}
-                    </button>
+                moveGroups.map((g) => (
+                  <li key={g.key}>
+                    {g.label && (
+                      <div className="px-2 pb-0.5 pt-2 text-[11px] font-medium text-zinc-500">
+                        {g.label} <span className="tabular-nums text-zinc-600">· {g.moves.length}</span>
+                      </div>
+                    )}
+                    <ul>
+                      {g.moves.map((m) => (
+                        <li key={m.name}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isTap()) pickMove(m.name);
+                            }}
+                            className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                          >
+                            {m.name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))
               )}
