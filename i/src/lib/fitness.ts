@@ -242,6 +242,7 @@ const LIB: Record<string, Move[]> = {
     { name: "器械坐姿推肩", pattern: "推", muscle: "肩 · 三头", compound: true, cue: "背贴靠垫，把手与肩同高，推起不耸肩", popularity: 9, difficulty: "初级" },
     { name: "器械侧平举", pattern: "推", muscle: "中束", compound: false, cue: "肘微屈，抬到与肩平，控制下放", popularity: 6, difficulty: "初级" },
     { name: "高位下拉", pattern: "拉", muscle: "背 · 二头", compound: true, cue: "宽握约 1.5 倍肩宽，拉到锁骨，肘向下向后", popularity: 9, difficulty: "初级" },
+    { name: "宽距高位下拉", pattern: "拉", muscle: "背阔上部 · 大圆", compound: true, cue: "正手宽握约 1.8 倍肩宽，身体略后倾，肘向两侧向下拉，拉到锁骨上方", popularity: 8, difficulty: "初级" },
     { name: "反手高位下拉", pattern: "拉", muscle: "背阔下部", compound: true, cue: "反手与肩同宽，半握，肘贴身体向下拉，别耸肩", popularity: 8, difficulty: "初级" },
     { name: "窄距高位下拉（V 把）", pattern: "拉", muscle: "背阔下部", compound: true, cue: "V 把窄握，肘贴身体，重点刺激背阔下缘", popularity: 8, difficulty: "初级" },
     { name: "中距离对握高位下拉", pattern: "拉", muscle: "背阔中部", compound: true, cue: "对握比肩略宽，拉向上胸，顶峰停 1 秒", popularity: 7, difficulty: "初级" },
