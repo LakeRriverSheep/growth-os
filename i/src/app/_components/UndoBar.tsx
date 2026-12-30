@@ -106,6 +106,15 @@ export default function UndoBar() {
         paused.current = false;
         if (status.remaining > 0) armHide();
       }}
+      onFocus={() => {
+        // 键盘 Tab 到撤销按钮时同样暂停倒计时，别让焦点刚落下按钮就消失
+        paused.current = true;
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+      }}
+      onBlur={() => {
+        paused.current = false;
+        if (status.remaining > 0) armHide();
+      }}
     >
       {toast && (
         <div
@@ -132,7 +141,7 @@ export default function UndoBar() {
             {busy ? "撤销中…" : `撤销「${status.label || "上一步"}」`}
           </span>
           {status.remaining > 1 && (
-            <span className="rounded-full bg-zinc-800 px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">
+            <span className="rounded-full bg-zinc-800 px-1.5 py-0.5 text-[11px] tabular-nums text-zinc-400">
               {status.remaining}
             </span>
           )}

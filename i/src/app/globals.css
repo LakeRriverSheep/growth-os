@@ -397,3 +397,12 @@ input:-webkit-autofill:focus {
     transform: translateY(0);
   }
 }
+
+/* iOS Safari 聚焦字号 <16px 的输入框会自动放大整页；触屏设备统一到 16px，避免输入时页面跳动 */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

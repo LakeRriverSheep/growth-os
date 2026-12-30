@@ -11,6 +11,17 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+// 链接只放行 http(s)/mailto 和站内相对地址；javascript:、data: 等一律按纯文本显示。
+// 入参是 escapeHtml 之后的文本，这里把 & 还原，其余保持转义状态由 React 输出时再转义。
+function safeHref(raw: string): { href: string; external: boolean } | null {
+  const url = raw.trim().replace(/&amp;/g, "&");
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return { href: url, external: true };
+  if (/^mailto:/i.test(url)) return { href: url, external: false };
+  if (/^(\/(?!\/)|#|\.{1,2}\/)/.test(url)) return { href: url, external: false };
+  return null;
+}
+
 // 行内语法：粗体 **x**、斜体 *x*、行内代码 `x`、链接 [text](url)
 function renderInline(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
@@ -38,13 +49,14 @@ function renderInline(text: string): React.ReactNode[] {
     } else {
       // 链接
       const lm = /^\[([^\]]*)\]\(([^)]*)\)$/.exec(tok);
-      if (lm) {
+      const link = lm ? safeHref(lm[2]) : null;
+      if (lm && link) {
         nodes.push(
           <a
             key={idx++}
-            href={lm[2]}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={link.href}
+            target={link.external ? "_blank" : undefined}
+            rel={link.external ? "noopener noreferrer" : undefined}
             className="text-sky-400 underline underline-offset-2 hover:text-sky-300"
           >
             {lm[1]}
@@ -241,8 +253,8 @@ export function MarkdownEditor({
   // 所以子元素不能用 h-full（百分比高度对 auto 父级不生效，会退化成一行），
   // 要用 flex-1 把剩余高度真正吃掉，整块空白区域才都能点进去打字。
   const textareaCls = fill
-    ? "min-h-0 w-full flex-1 resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none"
-    : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-600 outline-none";
+    ? "min-h-0 w-full flex-1 resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-500 outline-none"
+    : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-500 outline-none";
 
   async function handleSummarize() {
     const text = value.trim();
@@ -285,25 +297,31 @@ export function MarkdownEditor({
     <div className={fill ? "flex min-h-0 flex-1 flex-col" : ""}>
       <div className="mb-1 flex shrink-0 items-center justify-end gap-1">
         <button
+          type="button"
           onClick={() => setMode("edit")}
-          className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+          aria-pressed={mode === "edit"}
+          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-xs transition-colors ${
             mode === "edit" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
           }`}
         >
           编辑
         </button>
         <button
+          type="button"
           onClick={() => setMode("preview")}
-          className={`rounded-md px-2 py-0.5 text-xs transition-colors ${
+          aria-pressed={mode === "preview"}
+          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-xs transition-colors ${
             mode === "preview" ? "bg-zinc-800 text-zinc-100" : "text-zinc-500 hover:text-zinc-300"
           }`}
         >
           预览
         </button>
         <button
+          type="button"
           onClick={handleSummarize}
           disabled={summarizing}
-          className={`rounded-md px-2 py-0.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          aria-busy={summarizing}
+          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             summarizing
               ? "text-amber-400"
               : "text-amber-400 hover:bg-zinc-800 hover:text-amber-300"
@@ -318,8 +336,10 @@ export function MarkdownEditor({
           <div className="mb-1 flex items-center justify-between">
             <p className="text-xs font-semibold text-amber-400">✨ AI 总结</p>
             <button
+              type="button"
               onClick={() => setSummary(null)}
-              className="rounded px-1 text-xs text-zinc-500 transition-colors hover:text-zinc-200"
+              aria-label="关闭 AI 总结"
+              className="-my-1.5 -mr-1 flex h-9 items-center rounded-lg px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
             >
               关闭
             </button>
@@ -330,7 +350,10 @@ export function MarkdownEditor({
         </div>
       )}
       {summarizeError && (
-        <div className="mb-2 shrink-0 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-400">
+        <div
+          role="alert"
+          className="mb-2 shrink-0 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-400"
+        >
           {summarizeError}
         </div>
       )}
@@ -341,6 +364,7 @@ export function MarkdownEditor({
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
           placeholder={placeholder}
+          aria-label={placeholder || "正文"}
           autoFocus={autoFocus}
           rows={fill ? undefined : 1}
           className={textareaCls}
@@ -350,7 +374,7 @@ export function MarkdownEditor({
           {value.trim() ? (
             <Markdown source={value} />
           ) : (
-            <p className="text-sm text-zinc-600">（还没有内容）</p>
+            <p className="text-sm text-zinc-500">（还没有内容）</p>
           )}
         </div>
       )}

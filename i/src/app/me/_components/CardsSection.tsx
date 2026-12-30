@@ -126,7 +126,7 @@ export default function CardsSection() {
             {v.label} {counts[k] ?? 0}
           </span>
         ))}
-        <span className="ml-auto text-[12px] text-zinc-600">共 {cards.length} 张</span>
+        <span className="ml-auto text-[12px] text-zinc-500">共 {cards.length} 张</span>
       </div>
 
       <input
@@ -134,7 +134,7 @@ export default function CardsSection() {
         onChange={(e) => setQ(e.target.value)}
         placeholder="搜索卡片内容…"
         aria-label="搜索卡片内容"
-        className="mb-3 h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-[14px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#0a84ff]"
+        className="mb-3 h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-[14px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#0a84ff]"
       />
 
       <ul className="divide-y divide-white/[0.07]">
@@ -157,11 +157,11 @@ export default function CardsSection() {
                   {c.title || "（无标题）"}
                 </span>
                 {c.date && (
-                  <span className="hidden shrink-0 text-[12px] tabular-nums text-zinc-600 sm:inline">
+                  <span className="hidden shrink-0 text-[12px] tabular-nums text-zinc-500 sm:inline">
                     {c.date}
                   </span>
                 )}
-                <span aria-hidden="true" className="shrink-0 text-[13px] text-zinc-600">
+                <span aria-hidden="true" className="shrink-0 text-[13px] text-zinc-500">
                   {expanded ? "−" : "+"}
                 </span>
               </button>

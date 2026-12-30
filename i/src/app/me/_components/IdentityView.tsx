@@ -28,11 +28,11 @@ const NAV = [
 ];
 
 const inputCls =
-  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-[#0a84ff]";
+  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#0a84ff]";
 const addBtn =
-  "rounded-full border border-dashed border-white/15 px-3 py-1 text-[12px] text-zinc-400 transition-colors hover:border-white/30 hover:text-zinc-200";
+  "inline-flex min-h-10 items-center rounded-full border border-dashed border-white/20 px-4 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-white/40 hover:text-zinc-100";
 const delBtn =
-  "shrink-0 rounded-full px-2 py-1 text-[12px] text-zinc-600 transition-colors hover:bg-white/10 hover:text-zinc-300";
+  "inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full px-2.5 text-[13px] text-zinc-400 transition-colors hover:bg-white/10 hover:text-zinc-100";
 
 function todayStr(): string {
   const d = new Date();
@@ -64,7 +64,7 @@ function Section({
       className="w-[calc(100vw-2.5rem)] shrink-0 snap-start scroll-mt-20 rounded-[28px] border border-white/[0.07] bg-[#1c1c1e] p-6 sm:w-auto sm:p-8"
     >
       <div className="mb-5 flex items-baseline gap-3">
-        <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-zinc-600">
+        <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-zinc-500">
           {no}
         </span>
         <div>
@@ -112,15 +112,17 @@ function StringListEditor({
             className={inputCls + " min-h-[40px] resize-y"}
           />
           <button
+            type="button"
             onClick={() => onChange(items.filter((_, j) => j !== i))}
             className={delBtn}
             title="删除"
+            aria-label="删除这一条"
           >
             ×
           </button>
         </div>
       ))}
-      <button onClick={() => onChange([...items, ""])} className={addBtn}>
+      <button type="button" onClick={() => onChange([...items, ""])} className={addBtn}>
         + 添加一条
       </button>
     </div>
@@ -284,6 +286,7 @@ function NotesEditor({
 function Checklist({ items }: { items: string[] }) {
   const [date, setDate] = useState("");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [err, setErr] = useState("");
 
   useEffect(() => {
     setDate(todayStr());
@@ -309,28 +312,44 @@ function Checklist({ items }: { items: string[] }) {
   async function toggle(it: string) {
     if (!date) return;
     const key = `card:${it}`;
-    const next = !checks[key];
+    const prev = !!checks[key];
+    const next = !prev;
     setChecks((m) => ({ ...m, [key]: next }));
+    setErr("");
     try {
-      await fetch("/api/check-items", {
+      const r = await fetch("/api/check-items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ date, item: key, checked: next }),
       });
+      if (!r.ok) throw new Error();
     } catch {
-      /* 离线忽略 */
+      // 没存上就退回原状态并提示，避免「看着打勾了，刷新又没了」
+      setChecks((m) => ({ ...m, [key]: prev }));
+      setErr("打卡没保存上，请检查网络后重试");
     }
   }
 
   return (
-    <ul className="grid gap-2 sm:grid-cols-2">
+    <>
+      {err && (
+        <p
+          role="alert"
+          className="mb-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+        >
+          {err}
+        </p>
+      )}
+      <ul className="grid gap-2 sm:grid-cols-2">
       {items.map((it) => {
         const on = !!checks[`card:${it}`];
         return (
           <li key={it}>
             <button
+              type="button"
               onClick={() => toggle(it)}
               disabled={!date}
+              aria-pressed={on}
               className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[14px] transition-colors ${
                 on
                   ? "border-[#30d158]/40 bg-[#30d158]/10 text-zinc-100"
@@ -339,7 +358,7 @@ function Checklist({ items }: { items: string[] }) {
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] ${
-                  on ? "border-[#30d158] bg-[#30d158] text-black" : "border-zinc-600"
+                  on ? "border-[#30d158] bg-[#30d158] text-black" : "border-zinc-500"
                 }`}
               >
                 {on ? "✓" : ""}
@@ -349,7 +368,8 @@ function Checklist({ items }: { items: string[] }) {
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </>
   );
 }
 
@@ -374,11 +394,24 @@ export default function IdentityView() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveErr, setSaveErr] = useState("");
   const [snapshot, setSnapshot] = useState<Identity | null>(null);
 
   /** 手机横滑的当前模块指示：只读 scrollLeft 算下标，绝不写 scrollLeft（会打断惯性吸附） */
   const mainRef = useRef<HTMLElement>(null);
   const [moduleIdx, setModuleIdx] = useState(0);
+
+  /** 点顶部的模块标签直接滑到对应那一屏（不用手动连滑 10 次） */
+  const jumpTo = (i: number) => {
+    const el = mainRef.current;
+    if (!el) return;
+    const secs = el.querySelectorAll<HTMLElement>(":scope > section");
+    const target = secs[i];
+    if (!target) return;
+    const delta = target.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    el.scrollTo({ left: el.scrollLeft + delta, behavior: "smooth" });
+    setModuleIdx(i);
+  };
 
   useEffect(() => {
     const el = mainRef.current;
@@ -438,17 +471,20 @@ export default function IdentityView() {
     setSnapshot(data);
     setEditing(true);
     setDirty(false);
+    setSaveErr("");
   }
 
   function cancelEdit() {
     if (snapshot) setData(snapshot);
     setEditing(false);
     setDirty(false);
+    setSaveErr("");
   }
 
   async function save() {
     if (saving) return;
     setSaving(true);
+    setSaveErr("");
     try {
       const payload: Identity = { ...data, updatedAt: todayStr() };
       const r = await fetch("/api/identity", {
@@ -456,13 +492,19 @@ export default function IdentityView() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (r.ok) {
-        setData(payload);
-        setEditing(false);
-        setDirty(false);
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2200);
+      if (!r.ok) {
+        const j = (await r.json().catch(() => null)) as { error?: string } | null;
+        setSaveErr(j?.error || "保存失败，请重试");
+        return;
       }
+      setData(payload);
+      setEditing(false);
+      setDirty(false);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2200);
+    } catch {
+      // 断网 / 请求被中断：留在编辑态，提示重试，不丢本地编辑内容
+      setSaveErr("网络错误，保存失败，请重试");
     } finally {
       setSaving(false);
     }
@@ -483,33 +525,41 @@ export default function IdentityView() {
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
             我
           </h1>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {saved && <span className="text-[12px] text-[#30d158]">已保存 ✓</span>}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            {saved && (
+              <span role="status" aria-live="polite" className="text-[12px] text-[#30d158]">
+                已保存 ✓
+              </span>
+            )}
             {!editing && loaded && (
-              <span className="hidden text-[12px] text-zinc-600 sm:inline">
+              <span className="hidden text-[12px] text-zinc-500 sm:inline">
                 定稿 {data.updatedAt}
               </span>
             )}
             {editing ? (
               <>
                 <button
+                  type="button"
                   onClick={cancelEdit}
-                  className="rounded-full px-3 py-1.5 text-[13px] text-zinc-400 transition-colors hover:text-white"
+                  className="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
                 >
                   取消
                 </button>
                 <button
+                  type="button"
                   onClick={save}
                   disabled={saving}
-                  className="rounded-full bg-[#0a84ff] px-4 py-1.5 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  aria-busy={saving}
+                  className="inline-flex min-h-11 items-center rounded-full bg-[#0a84ff] px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                 >
                   {saving ? "保存中…" : "保存"}
                 </button>
               </>
             ) : (
               <button
+                type="button"
                 onClick={startEdit}
-                className="rounded-full border border-white/15 px-4 py-1.5 text-[13px] text-zinc-200 transition-colors hover:bg-white/10"
+                className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 text-[13px] text-zinc-200 transition-colors hover:bg-white/10"
               >
                 编辑
               </button>
@@ -517,6 +567,17 @@ export default function IdentityView() {
           </div>
         </div>
       </header>
+
+      {saveErr && (
+        <div className="mx-auto mt-3 max-w-6xl px-5">
+          <p
+            role="alert"
+            className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-[13px] text-red-300"
+          >
+            {saveErr}
+          </p>
+        </div>
+      )}
 
       {/* Hero */}
       <div className="relative overflow-hidden">
@@ -570,25 +631,25 @@ export default function IdentityView() {
         </div>
       </div>
 
-      {/* 手机横滑时标明「现在看的是第几个模块」，桌面竖排有左侧目录，不需要 */}
+      {/* 手机横滑：顶部一行可点模块标签，点哪个滑到哪个；桌面竖排有左侧目录，不需要 */}
       <div className="mx-auto max-w-6xl px-5 sm:hidden">
-        <div className="flex items-center gap-3 pb-3">
-          <span className="text-[12px] font-semibold tabular-nums text-[#0a84ff]">
-            {String(moduleIdx + 1).padStart(2, "0")} / {String(NAV.length).padStart(2, "0")}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-400">
-            {NAV[moduleIdx]?.label}
-          </span>
-          <div className="flex shrink-0 gap-1">
-            {NAV.map((n, i) => (
-              <span
-                key={n.id}
-                className={`h-1 w-2 rounded-full transition-colors ${
-                  i === moduleIdx ? "bg-[#0a84ff]" : "bg-white/15"
-                }`}
-              />
-            ))}
-          </div>
+        <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-3">
+          {NAV.map((n, i) => (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => jumpTo(i)}
+              aria-current={i === moduleIdx ? "true" : undefined}
+              className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] transition-colors ${
+                i === moduleIdx
+                  ? "bg-[#0a84ff]/20 font-medium text-[#409cff]"
+                  : "bg-white/[0.06] text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <span className="tabular-nums opacity-70">{String(i + 1).padStart(2, "0")}</span>
+              {n.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -678,7 +739,7 @@ export default function IdentityView() {
               <ol className="space-y-2.5">
                 {data.motives.map((m, i) => (
                   <li key={i} className="flex gap-3 text-[15px] leading-7 text-zinc-300">
-                    <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-zinc-600">
+                    <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-zinc-500">
                       {i + 1}
                     </span>
                     <span>{m}</span>
@@ -725,7 +786,7 @@ export default function IdentityView() {
                       key={i}
                       className="flex gap-3 border-b border-white/[0.05] py-2.5 text-[15px] leading-7 text-zinc-200 last:border-0"
                     >
-                      <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-zinc-600">
+                      <span className="w-5 shrink-0 text-right text-[13px] tabular-nums text-zinc-500">
                         {i + 1}
                       </span>
                       <span>{m}</span>
@@ -736,7 +797,7 @@ export default function IdentityView() {
                 <ul className="space-y-1.5">
                   {data.weeklyMusts.map((m, i) => (
                     <li key={i} className="flex gap-3 text-[15px] leading-7 text-zinc-300">
-                      <span className="text-zinc-600">·</span>
+                      <span className="text-zinc-500">·</span>
                       <span>{m}</span>
                     </li>
                   ))}
@@ -825,7 +886,7 @@ export default function IdentityView() {
               <ul className="divide-y divide-white/[0.07]">
                 {data.quotes.map((q, i) => (
                   <li key={i} className="flex gap-4 py-3">
-                    <span className="w-6 shrink-0 pt-0.5 text-[12px] tabular-nums text-zinc-600">
+                    <span className="w-6 shrink-0 pt-0.5 text-[12px] tabular-nums text-zinc-500">
                       {String(i + 1).padStart(2, "0")}
                     </span>
                     <span className="text-[16px] leading-7 text-zinc-100">{q}</span>
@@ -855,7 +916,7 @@ export default function IdentityView() {
                     key={i}
                     className="flex gap-3 rounded-2xl bg-white/[0.03] px-4 py-3 text-[14px] leading-6 text-zinc-300"
                   >
-                    <span className="text-zinc-600">{i + 1}.</span>
+                    <span className="text-zinc-500">{i + 1}.</span>
                     {q}
                   </li>
                 ))}

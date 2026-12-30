@@ -826,8 +826,8 @@ export default function Planner() {
           className="flex shrink-0 flex-col items-center justify-center border-r border-zinc-800/80"
           style={{ width: AXIS_W }}
         >
-          <span className="text-[10px] leading-3 text-zinc-500">{md.getMonth() + 1}月</span>
-          <span className="mt-0.5 text-[10px] leading-3 text-zinc-500">第{weekNo}周</span>
+          <span className="text-[11px] leading-3 text-zinc-500">{md.getMonth() + 1}月</span>
+          <span className="mt-0.5 text-[11px] leading-3 text-zinc-500">第{weekNo}周</span>
         </div>
         <div className="min-w-0 flex-1 overflow-hidden" style={{ paddingRight: layout.sbw }}>
           <div ref={headRef} className="planner-headrow flex h-full">
@@ -875,7 +875,7 @@ export default function Planner() {
 
             {nowVisible && (
               <div
-                className="absolute right-1 -translate-y-1/2 rounded bg-emerald-500 px-1 py-px text-[10px] font-semibold leading-none tabular-nums text-zinc-950"
+                className="absolute right-1 -translate-y-1/2 rounded bg-emerald-500 px-1 py-px text-[11px] font-semibold leading-none tabular-nums text-zinc-950"
                 style={{ top: ((nowMin - viewRange.startMin) / 60) * hourH }}
               >
                 {hourMinLabel(nowMin)}

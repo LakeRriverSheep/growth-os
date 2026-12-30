@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
 import BackButton from "@/app/_components/ui/BackButton";
+import WeekNav from "@/app/_components/WeekNav";
 import { useSnapToToday } from "@/app/_components/useSnapToToday";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
@@ -35,10 +36,10 @@ type SetRow = {
 /**
  * 所有行（列头 / 单组行 / 折叠行）必须共用同一套列宽模板。
  * 之前折叠行末列用 auto，和单组行的 32px 不一样，1fr 分到的宽度就不同，
- * 「次数」列的左边缘自然对不齐。末列固定 72px：每行都放「按本行加一组」+「删除」，不再二选一。
+ * 「次数」列的左边缘自然对不齐。末列固定 80px：每行都放「按本行加一组」+「删除」（各 36px + 8px 间距），不再二选一。
  */
-const SET_GRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_72px]";
-const SET_GRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)_72px]";
+const SET_GRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_80px]";
+const SET_GRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)_80px]";
 /** 折叠行前三列合成一个可点开的按钮，子网格扣除末列后与主网格严格同宽 */
 const SET_SUBGRID = "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)]";
 const SET_SUBGRID_CARDIO = "grid-cols-[32px_minmax(0,1fr)]";
@@ -388,7 +389,7 @@ export default function TrainingLog() {
             cardio ? SET_GRID_CARDIO : SET_GRID
           }`}
         >
-          <span className="text-[11px] tabular-nums text-zinc-600">{i + 1}</span>
+          <span className="text-[11px] tabular-nums text-zinc-500">{i + 1}</span>
           <NumInput
             value={r.weight}
             zeroText={cardio || loadKindOf(name) === "assisted" ? undefined : "自重"}
@@ -401,7 +402,7 @@ export default function TrainingLog() {
               onClick={() => void appendSets(r.date, name, r.weight, r.reps, 1)}
               aria-label={`按 ${r.weight} ${r.reps} 再加一组`}
               title="按这一行的数据加一组"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
             >
               ＋
             </button>
@@ -409,7 +410,7 @@ export default function TrainingLog() {
               type="button"
               onClick={() => void removeSet(r.id)}
               aria-label="删掉这一组"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
+              className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
             >
               ×
             </button>
@@ -438,12 +439,8 @@ export default function TrainingLog() {
             训练记录
           </h1>
 
-          {/* 周汇总：原来独占一行，现在直接进页头 */}
+          {/* 周汇总：日期范围交给共用 WeekNav 显示，这里只留本周训练量 */}
           <div className="hidden min-w-0 items-baseline gap-2 text-xs md:flex">
-            <span className="shrink-0 font-semibold tabular-nums">
-              {monthDayCn(days[0])} – {monthDayCn(days[6])}
-            </span>
-            {isThisWeek && <span className="shrink-0 text-emerald-400">本周</span>}
             <span className="truncate tabular-nums text-zinc-500">
               练了 {activeDays.length} 天 · {weekSets} 组
               {weekLoad > 0 ? ` · 总量 ${Math.round(weekLoad)} kg` : ""}
@@ -458,32 +455,13 @@ export default function TrainingLog() {
               onPick={(date, name) => addExercise(date, name)}
             />
 
-            <div className="ml-0.5 flex items-center gap-0.5 border-l border-zinc-800 pl-1.5">
-              <button
-                type="button"
-                onClick={() => setMonday(addDays(monday, -7))}
-                className="rounded-lg px-1.5 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-                aria-label="上一周"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonday(mondayOf(today))}
-                className={`rounded-lg px-2 py-1 text-xs transition-colors ${
-                  isThisWeek ? "text-zinc-300" : "text-emerald-400 hover:bg-zinc-800"
-                }`}
-              >
-                本周
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonday(addDays(monday, 7))}
-                className="rounded-lg px-1.5 py-1 text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
-                aria-label="下一周"
-              >
-                ›
-              </button>
+            <div className="ml-0.5 border-l border-zinc-800 pl-1">
+              <WeekNav
+                monday={monday}
+                isThisWeek={isThisWeek}
+                onShift={(n) => setMonday(addDays(monday, 7 * n))}
+                onToday={() => setMonday(mondayOf(today))}
+              />
             </div>
           </div>
         </div>
@@ -494,9 +472,9 @@ export default function TrainingLog() {
         {/* 训练内容：横向 7 天，只显示有记录的天 */}
         <div className="min-h-[50dvh]">
           {loading ? (
-            <p className="py-16 text-center text-sm text-zinc-600">加载中…</p>
+            <p className="py-16 text-center text-sm text-zinc-500">加载中…</p>
           ) : activeDays.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-zinc-800 py-16 text-center text-sm text-zinc-600">
+            <div className="rounded-xl border border-dashed border-zinc-800 py-16 text-center text-sm text-zinc-500">
               这一周还没有记录，点右上角「＋ 加动作」开始（可以提前规划未来某周）
             </div>
           ) : (
@@ -564,12 +542,12 @@ export default function TrainingLog() {
                             <div className="flex items-center gap-2 px-3 py-2">
                               <h2 className="min-w-0 truncate text-[15px] font-semibold">{name}</h2>
                               {cardio && (
-                                <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-400">
+                                <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-emerald-400">
                                   有氧
                                 </span>
                               )}
                               {kind === "assisted" && (
-                                <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] text-amber-400">
+                                <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-400">
                                   辅助
                                 </span>
                               )}
@@ -581,7 +559,7 @@ export default function TrainingLog() {
                                 type="button"
                                 onClick={() => void removeExercise(d, name)}
                                 aria-label={`删除 ${name}`}
-                                className="ml-auto shrink-0 rounded px-1 text-zinc-600 transition-colors hover:text-red-400"
+                                className="-my-2 -mr-2 ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-base text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-red-400"
                               >
                                 ×
                               </button>
@@ -589,7 +567,7 @@ export default function TrainingLog() {
 
                             {/* 列头：有氧只记时长，不显示次数；和下面每组同一套列，数字严格对齐 */}
                             <div
-                              className={`grid items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[10px] text-zinc-600 ${
+                              className={`grid items-center gap-2 border-y border-zinc-800/50 px-3 py-1 text-[11px] text-zinc-500 ${
                                 cardio ? SET_GRID_CARDIO : SET_GRID
                               }`}
                             >
@@ -606,7 +584,7 @@ export default function TrainingLog() {
                                 return renderSetRow(g.rows[0], g.indices[0], name);
                               }
                               const badge = (
-                                <span className="ml-auto shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-emerald-400">
+                                <span className="ml-auto shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-emerald-400">
                                   ×{g.rows.length} {open ? "⌃" : "⌄"}
                                 </span>
                               );
@@ -653,7 +631,7 @@ export default function TrainingLog() {
                                         onClick={() => void appendSets(d, name, g.weight, g.reps, 1)}
                                         aria-label={`按 ${weightDisplay(name, g.weight)} ${g.reps} 再加一组`}
                                         title="按这一组的数据加一组"
-                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
+                                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-base leading-none text-emerald-400 transition-colors hover:bg-emerald-500/20 hover:text-emerald-300 active:bg-emerald-500/25"
                                       >
                                         ＋
                                       </button>
@@ -662,7 +640,7 @@ export default function TrainingLog() {
                                         onClick={() => void removeGroup(g.rows)}
                                         aria-label={`删掉这 ${g.rows.length} 组`}
                                         title={`删掉这 ${g.rows.length} 组（可 Ctrl/⌘+Z 撤销）`}
-                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
+                                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-red-400 active:bg-zinc-700"
                                       >
                                         ×
                                       </button>
@@ -738,7 +716,7 @@ function SetCountBar({
   }
 
   const numInput =
-    "w-16 rounded-lg bg-zinc-950/60 px-2 py-1.5 text-center text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 hover:bg-zinc-800 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500";
+    "w-16 rounded-lg bg-zinc-950/60 px-2 py-1.5 text-center text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 hover:bg-zinc-800 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500";
 
   // 与全站 iOS 卡片语言一致：圆角淡卡片、左右分区、绿色强调按钮（同顶栏「＋ 加动作」）
   return (
@@ -758,7 +736,7 @@ function SetCountBar({
           aria-label="组数"
           className="w-9 rounded-lg bg-transparent py-0.5 text-center text-base font-semibold tabular-nums text-zinc-100 outline-none transition-colors hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
         />
-        <span className="text-[11px] text-zinc-600">组</span>
+        <span className="text-[11px] text-zinc-500">组</span>
         <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
@@ -767,15 +745,16 @@ function SetCountBar({
               setDraft(null);
               if (current > 0) onSet(current - 1);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-800/70 text-base leading-none text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-white"
           >
             −
           </button>
           <button
             type="button"
             aria-label="加一组（可指定重量次数）"
+            aria-expanded={adding}
             onClick={openAdd}
-            className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-base font-semibold leading-none text-zinc-950 transition-colors hover:bg-emerald-400"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500 text-base font-semibold leading-none text-zinc-950 transition-colors hover:bg-emerald-400"
           >
             ＋
           </button>
@@ -800,7 +779,7 @@ function SetCountBar({
           />
           {!cardio && (
             <>
-              <span className="text-[11px] text-zinc-600">×</span>
+              <span className="text-[11px] text-zinc-500">×</span>
               <input
                 value={r}
                 onChange={(e) => setR(e.target.value.replace(/[^\d.]/g, ""))}
@@ -822,14 +801,14 @@ function SetCountBar({
                 onAddWith(w, cardio ? "" : r);
                 setAdding(false);
               }}
-              className="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+              className="inline-flex min-h-10 items-center rounded-lg bg-emerald-500 px-3.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
             >
               添加
             </button>
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="rounded-lg px-2 py-1.5 text-xs text-zinc-500 transition-colors hover:text-zinc-200"
+              className="inline-flex min-h-10 items-center rounded-lg px-3 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
             >
               取消
             </button>
@@ -879,7 +858,7 @@ function NumInput({
       }}
       inputMode="decimal"
       placeholder="—"
-      className="w-full rounded bg-transparent px-1.5 py-1 text-left text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-700 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
+      className="w-full rounded bg-transparent px-1.5 py-1 text-left text-sm tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 hover:bg-zinc-800/60 focus:bg-zinc-800 focus:ring-1 focus:ring-emerald-500"
     />
   );
 }
@@ -910,6 +889,7 @@ function AddExerciseMenu({
   const panelRef = useRef<HTMLDivElement | null>(null);
   /** compact 菜单的固定定位坐标（挂到 body 上，避免被当天卡片的 overflow-hidden 裁掉） */
   const [compactPos, setCompactPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
+  const panelId = useId();
 
   // 触屏防误触：只有「按下到抬起几乎没移动」才算点击选中。
   // 之前用 onPointerDown 直接选中，手指在列表上一滑就被判成点中，列表根本滚不动。
@@ -990,9 +970,27 @@ function AddExerciseMenu({
       if (boxRef.current?.contains(t) || panelRef.current?.contains(t)) return;
       closeMenu();
     };
+    // Esc 收起并把焦点还给触发按钮，键盘用户不会掉进页面空白里
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      closeMenu();
+      btnRef.current?.focus();
+    };
     document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
+
+  // 打开后把焦点移进面板（并等 compact 定位完成、portal 真正挂上之后）
+  useEffect(() => {
+    if (!open) return;
+    if (compact && !compactPos) return;
+    panelRef.current?.focus();
+  }, [open, compact, compactPos]);
 
   // compact 菜单挂在 body 上：页面滚动 / 尺寸变化时收起或重新贴回按钮
   useEffect(() => {
@@ -1032,6 +1030,10 @@ function AddExerciseMenu({
   const panel = (
     <div
       ref={panelRef}
+      id={panelId}
+      role="dialog"
+      aria-label="添加动作"
+      tabIndex={-1}
       data-add-exercise-panel=""
       style={
         compact
@@ -1045,8 +1047,8 @@ function AddExerciseMenu({
       }
       className={
         compact
-          ? "z-50 flex w-72 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70"
-          : "absolute left-1/2 top-full z-50 mt-1 flex max-h-[70vh] w-72 -translate-x-1/2 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70"
+          ? "z-50 flex w-72 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70 outline-none"
+          : "absolute left-1/2 top-full z-50 mt-1 flex max-h-[70vh] w-72 -translate-x-1/2 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70 outline-none"
       }
     >
       {/* 第一级：日期（仅非 compact 多天时显示） */}
@@ -1057,7 +1059,8 @@ function AddExerciseMenu({
               key={d}
               type="button"
               onClick={() => setDate(d)}
-              className={`rounded-md px-2 py-1 text-[11px] tabular-nums transition-colors ${
+              aria-pressed={date === d}
+              className={`min-h-9 rounded-lg px-2.5 py-1 text-xs tabular-nums transition-colors ${
                 date === d
                   ? "bg-emerald-500/15 text-emerald-400"
                   : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
@@ -1085,10 +1088,10 @@ function AddExerciseMenu({
                   onClick={() => {
                     if (isTap()) setPart(p);
                   }}
-                  className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
+                  className="flex min-h-11 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
                 >
                   <span>{p}</span>
-                  <span className="text-[11px] text-zinc-600">›</span>
+                  <span className="text-[11px] text-zinc-500">›</span>
                 </button>
               </li>
             ))}
@@ -1103,7 +1106,7 @@ function AddExerciseMenu({
               setPart(null);
               setEquip("全部");
             }}
-            className="mb-1 flex shrink-0 items-center gap-1 self-start text-[11px] text-zinc-500 transition-colors hover:text-zinc-200"
+            className="-my-1 mb-0 flex min-h-10 shrink-0 items-center gap-1 self-start rounded-lg px-1.5 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
           >
             ‹ 返回部位
           </button>
@@ -1115,7 +1118,8 @@ function AddExerciseMenu({
                 key={e}
                 type="button"
                 onClick={() => setEquip(e as EquipmentGroupKey | "全部")}
-                className={`rounded-md px-2 py-1 text-[11px] transition-colors ${
+                aria-pressed={equip === e}
+                className={`min-h-9 rounded-lg px-2.5 py-1 text-xs transition-colors ${
                   equip === e
                     ? "bg-emerald-500/15 text-emerald-400"
                     : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
@@ -1135,7 +1139,7 @@ function AddExerciseMenu({
           >
             <ul>
               {moveGroups.length === 0 ? (
-                <li className="px-2 py-3 text-center text-[11px] text-zinc-600">
+                <li className="px-2 py-3 text-center text-[11px] text-zinc-500">
                   这个部位没有「{equip}」类动作
                 </li>
               ) : (
@@ -1143,7 +1147,7 @@ function AddExerciseMenu({
                   <li key={g.key}>
                     {g.label && (
                       <div className="px-2 pb-0.5 pt-2 text-[11px] font-medium text-zinc-500">
-                        {g.label} <span className="tabular-nums text-zinc-600">· {g.moves.length}</span>
+                        {g.label} <span className="tabular-nums text-zinc-500">· {g.moves.length}</span>
                       </div>
                     )}
                     <ul>
@@ -1154,7 +1158,7 @@ function AddExerciseMenu({
                             onClick={() => {
                               if (isTap()) pickMove(m.name);
                             }}
-                            className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[13px] text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+                            className="block min-h-11 w-full truncate rounded-lg px-2.5 py-2 text-left text-[13px] text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
                           >
                             {m.name}
                           </button>
@@ -1177,10 +1181,13 @@ function AddExerciseMenu({
         ref={btnRef}
         type="button"
         onClick={() => (open ? closeMenu() : openMenu())}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
         className={
           compact
-            ? "shrink-0 rounded-md px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/10"
-            : "flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
+            ? "-my-1 flex min-h-9 shrink-0 items-center rounded-lg px-2.5 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-500/10"
+            : "flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-emerald-500 px-3.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-emerald-400"
         }
       >
         ＋ {compact ? "加动作" : "加动作"}

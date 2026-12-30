@@ -21,6 +21,8 @@ export default function MealLogView({
   const [monday, setMonday] = useState(initialMonday);
   const [logs, setLogs] = useState<MealLog[]>([]);
   const [loading, setLoading] = useState(true);
+  /** 只有首屏没数据时铺骨架；之后切周保留周布局，只把内容淡化提示加载中，避免整屏闪一下 */
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [editing, setEditing] = useState<{ date: string; meal: MealKey } | null>(null);
   const [dragTarget, setDragTarget] = useState<{ date: string; meal: MealKey } | null>(null);
   const [viewer, setViewer] = useState<{ images: string[]; index: number } | null>(null);
@@ -47,6 +49,7 @@ export default function MealLogView({
       setLogs([]);
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
   }, []);
 
@@ -100,13 +103,16 @@ export default function MealLogView({
         }
       />
       <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-3 sm:px-6">
-        {loading ? (
+        {loading && !loadedOnce ? (
           <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
         ) : (
           /* 横向 7 天：手机一列占满内容宽 + 按天吸附；桌面仍按固定卡片宽平铺 */
           <div
             ref={dayScrollRef}
-            className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-4 sm:snap-none"
+            aria-busy={loading}
+            className={`flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-3 overflow-x-auto pb-4 transition-opacity sm:snap-none ${
+              loading ? "opacity-60" : ""
+            }`}
           >
             {days.map((date) => (
               <DayColumn
@@ -196,40 +202,53 @@ function DayColumn({
           const isDragOver =
             dragTarget?.date === date && dragTarget?.meal === meal;
           return (
-            <div
-              key={meal}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragTarget({ date, meal });
-              }}
-              onDragLeave={() => setDragTarget(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragTarget(null);
-                onDropFiles(meal, e.dataTransfer.files);
-              }}
+          <div
+            key={meal}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragTarget({ date, meal });
+            }}
+            onDragLeave={() => setDragTarget(null)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragTarget(null);
+              onDropFiles(meal, e.dataTransfer.files);
+            }}
+            className={`flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border p-1.5 transition-colors ${
+              isDragOver
+                ? "border-amber-400 bg-amber-500/10"
+                : "border-zinc-800 bg-zinc-950/40 hover:border-zinc-600"
+            }`}
+          >
+            {/* 餐名行就是「编辑/记录」按钮，键盘也能到；图片另由各自的按钮打开大图 */}
+            <button
+              type="button"
               onClick={() => onEdit(meal)}
-              className={`flex min-h-0 flex-1 cursor-pointer flex-col overflow-hidden rounded-xl border p-1.5 transition-colors ${
-                isDragOver
-                  ? "border-amber-400 bg-amber-500/10"
-                  : "border-zinc-800 bg-zinc-950/40 hover:border-zinc-600"
-              }`}
+              className="flex min-h-8 shrink-0 items-center justify-between gap-1 rounded-md px-1 py-1 text-left text-[11px] text-zinc-400 transition-colors hover:text-zinc-100"
+              aria-label={`${MEAL_LABELS[meal]}：${log ? "编辑记录" : "添加记录"}`}
             >
-              <p className="shrink-0 px-0.5 text-[11px] text-zinc-500">{MEAL_LABELS[meal]}</p>
-              {log && log.images.length > 0 ? (
-                log.images.length === 1 ? (
-                  /* 单图：直接铺满这一餐剩下的高度，不按原图比例把卡片撑高 */
+              <span>{MEAL_LABELS[meal]}</span>
+              <span aria-hidden="true" className="text-zinc-500">
+                {log ? "编辑" : "＋ 记录"}
+              </span>
+            </button>
+            {log && log.images.length > 0 ? (
+              log.images.length === 1 ? (
+                /* 单图：直接铺满这一餐剩下的高度，不按原图比例把卡片撑高 */
+                <button
+                  type="button"
+                  onClick={() => onView(log.images, 0)}
+                  aria-label={`查看${MEAL_LABELS[meal]}照片`}
+                  className="mt-1 flex min-h-0 w-full flex-1 overflow-hidden rounded-lg bg-zinc-900"
+                >
                   <img
                     src={log.images[0]}
                     alt=""
-                    className="mt-1 min-h-0 w-full flex-1 cursor-zoom-in rounded-lg bg-zinc-900 object-cover"
+                    className="h-full w-full cursor-zoom-in object-cover"
                     loading="lazy"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onView(log.images, 0);
-                    }}
                   />
-                ) : (
+                </button>
+              ) : (
                   /* 多图：固定小宫格（最多露 3 张，多出的用 +N 提示），
                      每格都是同一比例，几张嘴的卡片高度不会再被不同原图比例拉歪。 */
                   <div
@@ -243,10 +262,8 @@ function DayColumn({
                         <button
                           type="button"
                           key={idx}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onView(log.images, idx);
-                          }}
+                          onClick={() => onView(log.images, idx)}
+                          aria-label={`查看${MEAL_LABELS[meal]}第 ${idx + 1} 张照片`}
                           className="relative block min-h-0 w-full overflow-hidden rounded-lg bg-zinc-900"
                         >
                           <img
@@ -268,7 +285,13 @@ function DayColumn({
                   </div>
                 )
               ) : (
-                <p className="mt-1 px-0.5 text-[11px] text-zinc-600">拖图或点此记录</p>
+                <button
+                  type="button"
+                  onClick={() => onEdit(meal)}
+                  className="mt-1 flex min-h-11 flex-1 items-center justify-center rounded-lg px-0.5 text-[11px] text-zinc-500 transition-colors hover:bg-zinc-900/60 hover:text-zinc-300"
+                >
+                  拖图或点此记录
+                </button>
               )}
               {log?.note && (
                 <p className="mt-1 shrink-0 line-clamp-3 px-0.5 text-[11px] leading-4 text-zinc-400">
@@ -369,7 +392,52 @@ function MealEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // 弹层语义：打开时接管焦点，Esc 关闭，Tab 在弹层内循环，关闭后焦点还给原来触发它的元素
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const root = dialogRef.current;
+      if (!root) return;
+      const nodes = Array.from(
+        root.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (nodes.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      prev?.focus?.();
+    };
+  }, []);
 
   // 处理拖进来的文件
   useEffect(() => {
@@ -426,11 +494,13 @@ function MealEditor({
   const remove = async () => {
     if (!initial) return;
     setSaving(true);
+    setError("");
     try {
-      await fetch(`/api/meals?id=${initial.id}`, { method: "DELETE" });
+      const r = await fetch(`/api/meals?id=${initial.id}`, { method: "DELETE" });
+      if (!r.ok) throw new Error();
       onSaved();
     } catch {
-      setError("删除失败");
+      setError("删除失败，请重试");
     } finally {
       setSaving(false);
     }
@@ -442,7 +512,12 @@ function MealEditor({
       onClick={onClose}
     >
       <div
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-800 bg-zinc-950 p-5 sm:rounded-2xl"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="meal-editor-title"
+        tabIndex={-1}
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-800 bg-zinc-950 p-5 outline-none sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           e.preventDefault();
@@ -455,11 +530,16 @@ function MealEditor({
           addFiles(Array.from(e.dataTransfer.files));
         }}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 id="meal-editor-title" className="min-w-0 text-base font-semibold">
             {monthDayCn(date)} {weekdayCn(date)} · {MEAL_LABELS[meal]}
           </h2>
-          <button onClick={onClose} className="text-zinc-500 hover:text-zinc-300">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭"
+            className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+          >
             ✕
           </button>
         </div>
@@ -476,15 +556,23 @@ function MealEditor({
           <div className="grid grid-cols-3 gap-2">
             {images.map((img, idx) => (
               <div key={idx} className="relative">
-                <img
-                  src={img}
-                  alt=""
-                  className="aspect-square w-full cursor-zoom-in rounded-lg object-cover"
-                  onClick={() => onView(images, idx)}
-                />
                 <button
+                  type="button"
+                  onClick={() => onView(images, idx)}
+                  aria-label={`查看第 ${idx + 1} 张照片`}
+                  className="block aspect-square w-full overflow-hidden rounded-lg bg-zinc-900"
+                >
+                  <img
+                    src={img}
+                    alt=""
+                    className="h-full w-full cursor-zoom-in object-cover"
+                  />
+                </button>
+                <button
+                  type="button"
                   onClick={() => removeImage(idx)}
-                  className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-700 text-[10px] text-white hover:bg-red-500"
+                  aria-label={`删除第 ${idx + 1} 张照片`}
+                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-zinc-700 text-[11px] text-white shadow after:absolute after:-inset-1.5 after:content-[''] hover:bg-red-500"
                 >
                   ✕
                 </button>
@@ -492,8 +580,10 @@ function MealEditor({
             ))}
             {images.length < MAX_IMAGES && (
               <button
+                type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-zinc-700 text-2xl text-zinc-500 hover:border-zinc-500 hover:text-zinc-300"
+                aria-label="添加照片"
+                className="flex aspect-square w-full items-center justify-center rounded-lg border border-dashed border-zinc-700 text-2xl text-zinc-400 hover:border-zinc-500 hover:text-zinc-200"
               >
                 +
               </button>
@@ -519,38 +609,73 @@ function MealEditor({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="这顿吃得怎么样？"
+            aria-label="感受 / 文字"
             rows={3}
-            className="w-full resize-none rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600"
+            className="w-full resize-none rounded-lg border border-zinc-800 bg-zinc-900/50 p-3 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-zinc-500"
           />
         </div>
 
-        {error && <p className="mb-3 text-xs text-red-400">{error}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="mb-3 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          >
+            {error}
+          </p>
+        )}
 
-        <div className="flex items-center gap-2">
-          {initial && (
+        <div className="flex flex-wrap items-center gap-2">
+          {initial && !confirmDel && (
             <button
-              onClick={remove}
+              type="button"
+              onClick={() => setConfirmDel(true)}
               disabled={saving}
-              className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-red-400 hover:border-red-500/50 disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-zinc-800 px-4 text-sm text-red-400 transition-colors hover:border-red-500/50 disabled:opacity-50"
             >
               删除
             </button>
           )}
-          <div className="ml-auto flex gap-2">
-            <button
-              onClick={onClose}
-              className="rounded-lg border border-zinc-800 px-4 py-2 text-sm text-zinc-300 hover:border-zinc-600"
-            >
-              取消
-            </button>
-            <button
-              onClick={save}
-              disabled={saving}
-              className="rounded-lg bg-zinc-100 px-4 py-2 text-sm font-semibold text-zinc-900 hover:bg-white disabled:opacity-50"
-            >
-              {saving ? "保存中…" : "保存"}
-            </button>
-          </div>
+          {initial && confirmDel && (
+            <>
+              <button
+                type="button"
+                onClick={remove}
+                disabled={saving}
+                aria-busy={saving}
+                className="min-h-11 rounded-lg border border-red-500/50 bg-red-500/10 px-4 text-sm text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+              >
+                {saving ? "删除中…" : "确认删除"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmDel(false)}
+                disabled={saving}
+                className="min-h-11 rounded-lg px-3 text-sm text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+              >
+                取消
+              </button>
+            </>
+          )}
+          {!confirmDel && (
+            <div className="ml-auto flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-11 rounded-lg border border-zinc-800 px-4 text-sm text-zinc-300 transition-colors hover:border-zinc-600"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                aria-busy={saving}
+                className="min-h-11 rounded-lg bg-zinc-100 px-4 text-sm font-semibold text-zinc-900 transition-colors hover:bg-white disabled:opacity-50"
+              >
+                {saving ? "保存中…" : "保存"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

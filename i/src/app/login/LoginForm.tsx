@@ -47,7 +47,7 @@ export default function LoginForm() {
         aria-describedby={err ? "login-err" : undefined}
         value={pw}
         onChange={(e) => setPw(e.target.value)}
-        className="h-12 w-full rounded-xl border border-white/[0.09] bg-[#1c1c1e] px-4 text-[15px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-[#0a84ff]"
+        className="h-12 w-full rounded-xl border border-white/[0.09] bg-[#1c1c1e] px-4 text-[15px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-[#0a84ff]"
       />
       {err && (
         <p id="login-err" role="alert" className="text-center text-[13px] text-red-400">

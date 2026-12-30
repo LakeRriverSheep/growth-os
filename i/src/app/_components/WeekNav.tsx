@@ -32,7 +32,7 @@ export default function WeekNav({
         <span className="text-xs font-semibold tabular-nums">
           {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
         </span>
-        <span className={`text-[10px] ${isThisWeek ? "text-amber-400" : "text-zinc-500"}`}>
+        <span className={`text-[11px] ${isThisWeek ? "text-amber-400" : "text-zinc-500"}`}>
           {isThisWeek ? "本周" : "回本周"}
         </span>
       </button>

@@ -91,15 +91,17 @@ export default function EntryDayView({ date }: { date: string }) {
           return (
             <button
               key={type}
+              type="button"
               onClick={() => setActive(type)}
-              className={`flex-1 rounded-lg border px-3 py-2 text-sm transition-colors ${
+              aria-pressed={active === type}
+              className={`min-h-11 flex-1 rounded-lg border px-3 py-2 text-sm transition-colors ${
                 active === type
                   ? "border-amber-500/50 bg-zinc-900/60 text-zinc-100"
                   : "border-zinc-800 text-zinc-400 hover:border-zinc-600"
               }`}
             >
               {ENTRY_EMOJI[type]} {ENTRY_LABELS[type]}
-              {hasContent && <span className="ml-1 text-[10px] text-amber-400">●</span>}
+              {hasContent && <span className="ml-1 text-[11px] text-amber-400">●</span>}
             </button>
           );
         })}
@@ -247,20 +249,24 @@ function ReflectEditor({
   }
 
   const inputCls =
-    "rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-zinc-600";
+    "rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-zinc-600";
   const iconBtn =
-    "shrink-0 rounded-md px-1.5 py-0.5 text-xs text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-zinc-200";
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200";
   const addBtn =
-    "rounded-lg border border-dashed border-zinc-700 px-3 py-1.5 text-xs text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-200";
+    "inline-flex min-h-11 items-center justify-center rounded-lg border border-dashed border-zinc-700 px-3 text-xs text-zinc-400 transition-colors hover:border-zinc-500 hover:text-zinc-200";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col space-y-4">
-      <p className="shrink-0 text-xs text-zinc-500">
-        反思 · 回答下面的问题（可增删），下面还有自由填写区，有改动就自动保存
-        {status === "saving" && <span className="ml-2 text-amber-400">保存中…</span>}
-        {status === "saved" && <span className="ml-2 text-green-400">已保存</span>}
-        {status === "error" && <span className="ml-2 text-red-400">保存失败，正在重试…</span>}
-      </p>
+      <div className="shrink-0">
+        <p className="text-xs text-zinc-500">
+          反思 · 回答下面的问题（可增删），下面还有自由填写区，有改动就自动保存
+        </p>
+        <p role="status" aria-live="polite" className="min-h-4 text-xs">
+          {status === "saving" && <span className="text-amber-400">保存中…</span>}
+          {status === "saved" && <span className="text-green-400">已保存</span>}
+          {status === "error" && <span className="text-red-400">保存失败，正在重试…</span>}
+        </p>
+      </div>
 
       {questions.map((q, i) => (
         <div key={q.key} className="shrink-0 rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4">
@@ -273,9 +279,18 @@ function ReflectEditor({
                 void flush();
               }}
               placeholder="问题标题"
+              aria-label={`问题 ${i + 1} 标题`}
               className={inputCls + " flex-1 font-semibold"}
             />
-            <button onClick={() => delQuestion(i)} className={iconBtn} title="删除">删</button>
+            <button
+              type="button"
+              onClick={() => delQuestion(i)}
+              className={iconBtn}
+              title="删除"
+              aria-label={`删除第 ${i + 1} 个问题`}
+            >
+              删
+            </button>
           </div>
           <input
             value={q.hint}
@@ -285,6 +300,7 @@ function ReflectEditor({
               void flush();
             }}
             placeholder="提示（可留空）"
+            aria-label={`问题 ${i + 1} 提示`}
             className={inputCls + " mt-1.5 w-full text-xs text-zinc-400"}
           />
           <textarea
@@ -292,13 +308,14 @@ function ReflectEditor({
             onChange={(e) => setAnswer(q.key, e.target.value)}
             onBlur={() => void flush()}
             placeholder="写你的回答…"
+            aria-label={`问题 ${i + 1} 回答`}
             rows={3}
-            className="mt-2 w-full resize-none rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600"
+            className="mt-2 w-full resize-none rounded-lg border border-zinc-800 bg-zinc-950/40 p-3 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-zinc-500"
           />
         </div>
       ))}
 
-      <button onClick={addQuestion} className={addBtn + " shrink-0"}>+ 加一个问题</button>
+      <button type="button" onClick={addQuestion} className={addBtn + " shrink-0"}>+ 加一个问题</button>
 
       {/* 自由填写区：无边框飞书式，直接打字，撑满剩余屏幕（问题多时也至少留一块大的） */}
       <div className="flex min-h-[40dvh] flex-1 flex-col pt-2">
@@ -408,7 +425,7 @@ function FreeEditor({
         <p className="text-xs text-zinc-500">
           {ENTRY_LABELS[type]} · 自由写（支持 Markdown），有改动就自动保存
         </p>
-        <p className="text-xs">
+        <p role="status" aria-live="polite" className="min-h-4 shrink-0 text-xs">
           {status === "saving" && <span className="text-amber-400">保存中…</span>}
           {status === "saved" && <span className="text-green-400">已保存</span>}
           {status === "error" && <span className="text-red-400">保存失败，正在重试…</span>}

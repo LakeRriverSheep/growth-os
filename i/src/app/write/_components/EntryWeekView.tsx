@@ -149,7 +149,7 @@ export default function EntryWeekView({
                         <p className="shrink-0 text-[11px] text-zinc-500">
                           {ENTRY_EMOJI[type]} {ENTRY_LABELS[type]}
                           {usingSummary && (
-                            <span className="ml-1 rounded bg-amber-500/15 px-1 text-[9px] font-medium text-amber-400">
+                            <span className="ml-1 rounded bg-amber-500/15 px-1 text-[11px] font-medium text-amber-400">
                               AI
                             </span>
                           )}
@@ -159,7 +159,7 @@ export default function EntryWeekView({
                             {text}
                           </p>
                         ) : (
-                          <p className="mt-1 text-[11px] text-zinc-600">未记录</p>
+                          <p className="mt-1 text-[11px] text-zinc-500">未记录</p>
                         )}
                       </div>
                     );

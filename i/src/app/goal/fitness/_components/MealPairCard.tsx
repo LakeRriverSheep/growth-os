@@ -11,7 +11,7 @@ const ROLE_STYLE: Record<FoodRole, string> = {
   蔬菜: "bg-cyan-950/60 text-cyan-300",
 };
 
-const MACRO_STYLE = "shrink-0 text-[10px] tabular-nums text-zinc-500";
+const MACRO_STYLE = "shrink-0 text-[11px] tabular-nums text-zinc-500";
 
 /** 一行食材：名称 + 份量 + 该项的 P/C/F/热量 */
 function FoodRow({ f, dim }: { f: Food; dim?: boolean }) {
@@ -19,9 +19,9 @@ function FoodRow({ f, dim }: { f: Food; dim?: boolean }) {
     <div className="flex items-baseline gap-2">
       <span className={`min-w-0 flex-1 text-[11px] leading-5 ${dim ? "text-zinc-400" : "text-zinc-300"}`}>
         {f.name}
-        <span className="ml-1 text-[10px] text-zinc-500">{f.portion}</span>
+        <span className="ml-1 text-[11px] text-zinc-500">{f.portion}</span>
         {f.fresh && (
-          <span className="ml-1 rounded-full bg-rose-950/70 px-1 py-px text-[9px] leading-none text-rose-300">新</span>
+          <span className="ml-1 rounded-full bg-rose-950/70 px-1 py-px text-[11px] leading-none text-rose-300">新</span>
         )}
       </span>
       <span className={MACRO_STYLE}>
@@ -58,11 +58,11 @@ export function MealPairCard({
         <span className="text-xs font-semibold text-zinc-100">
           {meal.emoji} {meal.title}
         </span>
-        <span className="text-[10px] tabular-nums text-zinc-500">
+        <span className="text-[11px] tabular-nums text-zinc-500">
           {time ? `${time} · ` : ""}本餐目标 ≈{t.kcal}kcal
         </span>
       </div>
-      <p className="mt-1 text-[10px] tabular-nums text-zinc-500">
+      <p className="mt-1 text-[11px] tabular-nums text-zinc-500">
         蛋白 {t.p}g · 碳水 {t.c}g · 脂肪 {t.f}g
       </p>
 
@@ -70,8 +70,8 @@ export function MealPairCard({
         {meal.groups.map((g) => (
           <div key={g.role}>
             <div className="flex items-baseline gap-1.5">
-              <span className={`rounded-full px-1.5 py-px text-[9px] leading-none ${ROLE_STYLE[g.role]}`}>{g.role}</span>
-              <span className="text-[10px] text-zinc-500">{g.label}</span>
+              <span className={`rounded-full px-1.5 py-px text-[11px] leading-none ${ROLE_STYLE[g.role]}`}>{g.role}</span>
+              <span className="text-[11px] text-zinc-500">{g.label}</span>
             </div>
             <div className="mt-1 space-y-0.5 border-l border-zinc-800 pl-2.5">
               {g.options.map((f, i) => (
@@ -83,14 +83,14 @@ export function MealPairCard({
       </div>
 
       <div className="mt-3 rounded-xl border border-emerald-800/40 bg-emerald-950/20 p-2.5">
-        <p className="text-[10px] font-semibold text-emerald-400">✅ 推荐组合</p>
+        <p className="text-[11px] font-semibold text-emerald-400">✅ 推荐组合</p>
         <p className="mt-0.5 text-[11px] leading-5 text-zinc-200">{meal.combo.label}</p>
-        <p className="mt-0.5 text-[10px] tabular-nums text-emerald-300/90">
+        <p className="mt-0.5 text-[11px] tabular-nums text-emerald-300/90">
           合计 ≈{c.kcal}kcal · 蛋白 {c.p}g / 碳水 {c.c}g / 脂肪 {c.f}g
         </p>
       </div>
 
-      <p className="mt-2 text-[10px] leading-5 text-zinc-500">💡 {meal.tip}</p>
+      <p className="mt-2 text-[11px] leading-5 text-zinc-500">💡 {meal.tip}</p>
 
       {doneItem && onToggleDone && (
         <button
@@ -100,7 +100,7 @@ export function MealPairCard({
         >
           <span
             aria-hidden
-            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border text-[9px] leading-none ${
+            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-md border text-[11px] leading-none ${
               doneChecked ? "border-emerald-500 bg-emerald-500 text-zinc-950" : "border-zinc-700 text-zinc-500"
             }`}
           >
@@ -122,7 +122,7 @@ export function DietSummaryTable({ plan }: { plan: DietPlan }) {
     <div className="overflow-hidden rounded-2xl border border-zinc-800">
       <div className="flex items-baseline justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-2">
         <p className="text-xs font-semibold text-emerald-400">📊 全天搭配合计</p>
-        <span className="text-[10px] tabular-nums text-zinc-500">
+        <span className="text-[11px] tabular-nums text-zinc-500">
           目标 {plan.target.kcal}kcal · 蛋白 {plan.target.p}g / 碳水 {plan.target.c}g / 脂肪 {plan.target.f}g
         </span>
       </div>
@@ -131,13 +131,13 @@ export function DietSummaryTable({ plan }: { plan: DietPlan }) {
           <span className="w-16 shrink-0 text-[11px] text-zinc-300">
             {m.emoji} {m.title}
           </span>
-          <span className="min-w-0 flex-1 truncate text-[10px] text-zinc-500">{m.combo.label}</span>
+          <span className="min-w-0 flex-1 truncate text-[11px] text-zinc-500">{m.combo.label}</span>
           <span className={MACRO_STYLE}>{m.combo.total.kcal}kcal</span>
         </div>
       ))}
       <div className="flex items-baseline justify-between bg-emerald-950/20 px-3 py-2">
         <span className="text-[11px] font-semibold text-emerald-400">合计</span>
-        <span className="text-[10px] tabular-nums text-emerald-300">
+        <span className="text-[11px] tabular-nums text-emerald-300">
           ≈{t.kcal}kcal · 蛋白 {t.p}g / 碳水 {t.c}g / 脂肪 {t.f}g
         </span>
       </div>
@@ -160,8 +160,8 @@ export function FoodLibrarySection() {
       {groups.map((g) => (
         <div key={g.role} className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5">
           <div className="flex items-baseline gap-1.5">
-            <span className={`rounded-full px-1.5 py-px text-[9px] leading-none ${ROLE_STYLE[g.role]}`}>{g.role}</span>
-            <span className="text-[10px] text-zinc-500">{g.label}</span>
+            <span className={`rounded-full px-1.5 py-px text-[11px] leading-none ${ROLE_STYLE[g.role]}`}>{g.role}</span>
+            <span className="text-[11px] text-zinc-500">{g.label}</span>
           </div>
           <div className="mt-1.5 space-y-0.5">
             {g.items.map((f, i) => (

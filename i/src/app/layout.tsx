@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#000000",
+  // iOS 主屏独立 App 模式：让 env(safe-area-inset-*) 生效（/planner 等底部浮条据此避让 Home 条）
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
