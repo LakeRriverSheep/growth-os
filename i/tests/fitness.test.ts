@@ -475,8 +475,9 @@ test("表头/显示文案：列头统一「重量kg」，无加号，0 = 自重"
   assert.equal(weightFieldLabel("杠铃平板卧推"), "重量kg");
   assert.equal(weightFieldLabel("跑步机（爬坡快走）"), "时长min");
 
-  assert.equal(weightDisplay("辅助引体向上（器械）", "40"), "辅助 40");
-  assert.equal(weightDisplay("辅助引体向上（器械）", "0"), "辅助 0"); // 辅助不受 0→自重 影响
+  assert.equal(weightDisplay("辅助引体向上（器械）", "40"), "40"); // 标题旁已有「辅助」徽标，重量列只显示数字
+  assert.equal(weightDisplay("辅助引体向上（器械）", "0"), "0"); // 辅助不受 0→自重 影响
+  assert.equal(weightDisplay("辅助引体向上（器械）", ""), "—");
   assert.equal(weightDisplay("引体向上（宽握）", ""), "自重");
   assert.equal(weightDisplay("引体向上（宽握）", "0"), "自重");
   assert.equal(weightDisplay("引体向上（宽握）", "10"), "10"); // 不再有 +
