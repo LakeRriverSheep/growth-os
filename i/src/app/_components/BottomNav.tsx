@@ -121,7 +121,9 @@ export default function BottomNav() {
             if (next && next.href !== pathname) router.push(next.href);
           }}
           aria-label="主导航"
-          className="w-[min(360px,calc(100vw-28px))]"
+          // 纯图标：去掉中文标签后 5 个图标等分居中，选中圈的透镜里也只有图标（label 仍作无障碍名）
+          showLabels={false}
+          className="w-[min(320px,calc(100vw-32px))]"
         />
       </div>
     </div>

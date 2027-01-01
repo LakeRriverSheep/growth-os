@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/PageHeader";
 import BackButton from "@/app/_components/ui/BackButton";
 import type { Action, Identity, IdentityNote, ProfileGroup } from "@/lib/identity";
 import { IDENTITY_DEFAULT } from "@/lib/identity";
@@ -512,62 +511,12 @@ export default function IdentityView() {
 
   return (
     <div
-      className="min-h-[100dvh] bg-black text-zinc-100"
+      className="relative min-h-[100dvh] bg-black text-zinc-100"
       style={{
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif',
       }}
     >
-      {/* 全站统一顶栏 */}
-      <header className={SITE_HEADER_CLASS}>
-        <div className={SITE_HEADER_INNER_CLASS}>
-          <BackButton hideOnMobile />
-          <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
-            我
-          </h1>
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            {saved && (
-              <span role="status" aria-live="polite" className="text-[12px] text-[#30d158]">
-                已保存 ✓
-              </span>
-            )}
-            {!editing && loaded && (
-              <span className="hidden text-[12px] text-zinc-500 sm:inline">
-                定稿 {data.updatedAt}
-              </span>
-            )}
-            {editing ? (
-              <>
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  className="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={saving}
-                  aria-busy={saving}
-                  className="inline-flex min-h-11 items-center rounded-full bg-[#0a84ff] px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                >
-                  {saving ? "保存中…" : "保存"}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={startEdit}
-                className="inline-flex min-h-11 items-center rounded-full border border-white/15 px-4 text-[13px] text-zinc-200 transition-colors hover:bg-white/10"
-              >
-                编辑
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
       {saveErr && (
         <div className="mx-auto mt-3 max-w-6xl px-5">
           <p
@@ -579,6 +528,11 @@ export default function IdentityView() {
         </div>
       )}
 
+      {/* 桌面返回：贴屏幕最左上（手机有底部导航，不显示）；原来在顶栏里，顶栏删了挪到这 */}
+      <div className="absolute left-2 top-1.5 z-20 hidden sm:block">
+        <BackButton />
+      </div>
+
       {/* Hero */}
       <div className="relative overflow-hidden">
         <div
@@ -589,11 +543,70 @@ export default function IdentityView() {
               "radial-gradient(58% 62% at 50% 0%, rgba(10,132,255,0.24), transparent 72%)",
           }}
         />
-        <div className="relative mx-auto max-w-6xl px-5 pb-10 pt-14 sm:pb-14 sm:pt-20">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-zinc-500">
-            终版卡 · FINAL
-          </p>
-          <h1 className="mt-4 text-[54px] font-semibold leading-none tracking-[-0.045em] text-white sm:text-[76px]">
+        <div className="relative mx-auto max-w-6xl px-5 pb-10 pt-8 sm:pb-14 sm:pt-16">
+          {/* 原顶栏已删（和 Hero 大字「我」重复）：终版卡眉标 + 铅笔编辑/保存 都在这一行 */}
+          <div className="mb-2 flex min-h-11 items-center gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-zinc-500">
+              终版卡 · FINAL
+            </p>
+            {!editing && loaded && (
+              <span className="hidden text-[12px] text-zinc-600 sm:inline">
+                定稿 {data.updatedAt}
+              </span>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              {saved && (
+                <span role="status" aria-live="polite" className="text-[12px] text-[#30d158]">
+                  已保存 ✓
+                </span>
+              )}
+              {editing ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={cancelEdit}
+                    className="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13px] text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={save}
+                    disabled={saving}
+                    aria-busy={saving}
+                    className="inline-flex min-h-11 items-center rounded-full bg-[#0a84ff] px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                  >
+                    {saving ? "保存中…" : "保存"}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={startEdit}
+                  aria-label="编辑"
+                  title="编辑"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-zinc-300 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  {/* lucide pencil */}
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+                    <path d="m15 5 4 4" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
+          <h1 className="mt-1 text-[54px] font-semibold leading-none tracking-[-0.045em] text-white sm:text-[76px]">
             我
           </h1>
           {editing ? (
