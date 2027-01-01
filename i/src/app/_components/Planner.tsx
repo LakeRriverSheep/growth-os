@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "./PageHeader";
 import BackButton from "./ui/BackButton";
+import { HEADER_COLLAPSE_CLASS, headerHeightClass, useScrollAway } from "./useScrollAway";
 import {
   addDays,
   fromMin,
@@ -70,6 +71,7 @@ function hourMinLabel(min: number): string {
 }
 
 export default function Planner() {
+  const headerHidden = useScrollAway();
   const [anchor, setAnchor] = useState("");
   const [today, setToday] = useState("");
   const [nowMin, setNowMin] = useState(-1);
@@ -792,18 +794,17 @@ export default function Planner() {
 
   return (
     <div className="flex h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
-      {/* 顶栏：全站统一骨架 + 唯一返回箭头 */}
-      <header className={`${SITE_HEADER_CLASS} shrink-0`}>
+      {/* 顶栏：全站统一骨架 + 唯一返回箭头；向下滚内容时收起 */}
+      <header className={`${SITE_HEADER_CLASS} shrink-0 ${HEADER_COLLAPSE_CLASS} ${headerHeightClass(headerHidden)}`}>
         <div className={SITE_HEADER_INNER_CLASS}>
           <BackButton hideOnMobile />
           <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
-              I
+            <span className="text-[17px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100 sm:text-[22px]">
+              周计划
             </span>
-            <span className="hidden text-[13px] text-zinc-500 sm:inline">周计划</span>
           </div>
 
-        <div className="min-w-0 shrink-0 truncate text-sm text-zinc-300">
+          <div className="min-w-0 shrink-0 truncate text-[12px] text-zinc-400 sm:text-sm sm:text-zinc-300">
             <span className="md:hidden">
               第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
             </span>

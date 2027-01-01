@@ -94,6 +94,7 @@ export default function MealLogView({
         title="饮食"
         sub="三餐记录 · 每周回顾"
         backHiddenOnMobile
+        collapseOnScroll
         right={
           <WeekNav
             monday={monday}

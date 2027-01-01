@@ -95,6 +95,7 @@ export default function EntryWeekView({
         title="规划反思"
         sub="每天写一点 · 每周回顾"
         backHiddenOnMobile
+        collapseOnScroll
         right={
           <WeekNav
             monday={monday}

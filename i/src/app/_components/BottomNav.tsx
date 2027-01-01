@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { GlassNav, type GlassNavItem } from "@zakisheriff/liquid-glass";
 import "@zakisheriff/liquid-glass/styles.css";
 
@@ -123,6 +123,9 @@ export default function BottomNav() {
           aria-label="主导航"
           // 纯图标：去掉中文标签后 5 个图标等分居中，选中圈的透镜里也只有图标（label 仍作无障碍名）
           showLabels={false}
+          // 库默认 --lg-item-w:68px，会把 5 列撑到 348px（超过 320 的栏宽 → CSS 列宽和 JS 算的选中圈不对齐）。
+          // 压到 44px 后列宽 = 1fr = (栏宽-8)/5，与库里 JS 的 slot 完全一致，选中圈才真正罩住图标。
+          style={{ "--lg-item-w": "44px" } as CSSProperties}
           className="w-[min(320px,calc(100vw-32px))]"
         />
       </div>

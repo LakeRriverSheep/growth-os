@@ -6,6 +6,7 @@ import { SITE_HEADER_CLASS, SITE_HEADER_INNER_CLASS } from "@/app/_components/Pa
 import BackButton from "@/app/_components/ui/BackButton";
 import WeekNav from "@/app/_components/WeekNav";
 import { useSnapToToday } from "@/app/_components/useSnapToToday";
+import { HEADER_SLIDE_CLASS, headerSlideClass, useScrollAway } from "@/app/_components/useScrollAway";
 import { addDays, mondayOf, monthDayCn, todayYmd, weekDates, weekdayCn } from "@/lib/date";
 import {
   movesByPartEquip,
@@ -65,6 +66,7 @@ function formatIndices(indices: number[]): string {
 }
 
 export default function TrainingLog() {
+  const headerHidden = useScrollAway();
   const [today, setToday] = useState("");
   /** 当前周所在周一（YYYY-MM-DD），周视图按它定位整周 */
   const [monday, setMonday] = useState("");
@@ -432,10 +434,12 @@ export default function TrainingLog() {
 
   return (
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
-      <header className={SITE_HEADER_CLASS}>
+      <header
+        className={`${SITE_HEADER_CLASS} ${HEADER_SLIDE_CLASS} ${headerSlideClass(headerHidden)}`}
+      >
         <div className={SITE_HEADER_INNER_CLASS}>
           <BackButton hideOnMobile />
-          <h1 className="shrink-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
+          <h1 className="shrink-0 text-[17px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100 sm:text-[22px]">
             训练记录
           </h1>
 
@@ -447,7 +451,7 @@ export default function TrainingLog() {
             </span>
           </div>
 
-          <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             <AddExerciseMenu
               days={days}
               today={today}
