@@ -434,7 +434,7 @@ export default function TrainingLog() {
     <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
       <header className={SITE_HEADER_CLASS}>
         <div className={SITE_HEADER_INNER_CLASS}>
-          <BackButton />
+          <BackButton hideOnMobile />
           <h1 className="shrink-0 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
             训练记录
           </h1>
@@ -467,7 +467,7 @@ export default function TrainingLog() {
         </div>
       </header>
 
-      <div className="mx-auto w-full max-w-[1600px] px-4 pb-20 pt-3 lg:px-6 lg:py-4 lg:pb-24">
+      <div className="mx-auto w-full max-w-[1600px] px-4 pb-32 pt-3 lg:px-6 lg:py-4 lg:pb-24">
 
         {/* 训练内容：横向 7 天，只显示有记录的天 */}
         <div className="min-h-[50dvh]">

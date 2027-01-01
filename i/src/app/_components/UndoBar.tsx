@@ -97,7 +97,7 @@ export default function UndoBar() {
 
   return (
     <div
-      className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden"
+      className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 max-sm:bottom-[104px] print:hidden"
       onMouseEnter={() => {
         paused.current = true;
         if (hideTimer.current) clearTimeout(hideTimer.current);

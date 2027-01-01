@@ -5,12 +5,21 @@ import Link from "next/link";
  * 44×44 触控目标（Apple HIG），视觉 token 与页头骨架共用 SITE_HEADER_*。
  * 任何页面要返回，只能用这个组件，不要自己写 ‹ / 「返回」/ SVG。
  */
-export default function BackButton({ href = "/" }: { href?: string }) {
+export default function BackButton({
+  href = "/",
+  hideOnMobile = false,
+}: {
+  href?: string;
+  /** 一级 tab 页有底部导航时手机隐藏它（桌面不受影响）；二级页保持显示 */
+  hideOnMobile?: boolean;
+}) {
   return (
     <Link
       href={href}
       aria-label="返回"
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white ${
+        hideOnMobile ? "max-sm:hidden" : ""
+      }`}
     >
       <svg
         width="20"

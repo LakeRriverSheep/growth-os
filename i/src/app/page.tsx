@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import IosGroup, { type IosItem } from "./_components/ui/IosGroup";
 import SiteFooter from "./_components/SiteFooter";
 
@@ -52,7 +54,16 @@ const growth: IosItem[] = [
   },
 ];
 
-export default function Home() {
+/** 手机端（含新出的 UA-CH 提示）访问 `/` 直接落到周计划；桌面仍显示 5 板块入口 */
+async function isMobileRequest(): Promise<boolean> {
+  const h = await headers();
+  const ua = h.get("user-agent") ?? "";
+  if (h.get("sec-ch-ua-mobile") === "?1") return true;
+  return /Android|iPhone|iPod|Windows Phone|Mobile/i.test(ua);
+}
+
+export default async function Home() {
+  if (await isMobileRequest()) redirect("/planner");
   return (
     <div className="ios-screen flex min-h-screen flex-col">
       <main className="ios-page flex-1">

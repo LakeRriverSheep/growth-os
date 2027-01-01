@@ -93,6 +93,7 @@ export default function MealLogView({
       <PageHeader
         title="饮食"
         sub="三餐记录 · 每周回顾"
+        backHiddenOnMobile
         right={
           <WeekNav
             monday={monday}
@@ -102,7 +103,7 @@ export default function MealLogView({
           />
         }
       />
-      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-4 pt-3 sm:px-6">
+      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-28 pt-3 sm:px-6 sm:pb-4">
         {loading && !loadedOnce ? (
           <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
         ) : (

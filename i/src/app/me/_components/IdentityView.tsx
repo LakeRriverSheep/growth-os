@@ -521,7 +521,7 @@ export default function IdentityView() {
       {/* 全站统一顶栏 */}
       <header className={SITE_HEADER_CLASS}>
         <div className={SITE_HEADER_INNER_CLASS}>
-          <BackButton />
+          <BackButton hideOnMobile />
           <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
             我
           </h1>
@@ -653,7 +653,7 @@ export default function IdentityView() {
         </div>
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-5 pb-24 lg:grid-cols-[150px_minmax(0,1fr)]">
+      <div className="mx-auto grid max-w-6xl gap-8 px-5 pb-32 lg:grid-cols-[150px_minmax(0,1fr)] lg:pb-24">
         {/* 目录（桌面） */}
         <aside className="hidden lg:block">
           <nav className="sticky top-20 space-y-0.5 text-[13px]">

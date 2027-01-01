@@ -94,6 +94,7 @@ export default function EntryWeekView({
       <PageHeader
         title="规划反思"
         sub="每天写一点 · 每周回顾"
+        backHiddenOnMobile
         right={
           <WeekNav
             monday={monday}
@@ -103,7 +104,7 @@ export default function EntryWeekView({
           />
         }
       />
-      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-6 pt-3 sm:px-6">
+      <main className="flex min-h-0 w-full flex-1 flex-col px-4 pb-28 pt-3 sm:px-6 sm:pb-6">
         {loading ? (
           <div className="mt-6 h-40 animate-pulse rounded-2xl bg-zinc-900/40" />
         ) : (

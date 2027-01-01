@@ -795,7 +795,7 @@ export default function Planner() {
       {/* 顶栏：全站统一骨架 + 唯一返回箭头 */}
       <header className={`${SITE_HEADER_CLASS} shrink-0`}>
         <div className={SITE_HEADER_INNER_CLASS}>
-          <BackButton />
+          <BackButton hideOnMobile />
           <div className="flex min-w-0 flex-1 items-baseline gap-2">
             <span className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
               I
@@ -847,7 +847,7 @@ export default function Planner() {
       <div
         ref={attachScroll}
         onPointerDown={marqueeDown}
-        className={`planner-scroll min-h-0 flex-1 select-none ${
+        className={`planner-scroll min-h-0 flex-1 select-none max-sm:pb-[104px] ${
           narrow
             ? "snap-x snap-mandatory scroll-pl-14 overflow-auto"
             : "overflow-x-hidden overflow-y-auto"

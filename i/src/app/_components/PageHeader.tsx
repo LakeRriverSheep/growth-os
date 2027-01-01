@@ -18,17 +18,20 @@ export default function PageHeader({
   title,
   sub,
   backHref = "/",
+  backHiddenOnMobile = false,
   right,
 }: {
   title: string;
   sub?: ReactNode;
   backHref?: string;
+  /** 一级 tab 页（有底部导航）在手机上隐藏返回箭头 */
+  backHiddenOnMobile?: boolean;
   right?: ReactNode;
 }) {
   return (
     <header className={SITE_HEADER_CLASS}>
       <div className={SITE_HEADER_INNER_CLASS}>
-        <BackButton href={backHref} />
+        <BackButton href={backHref} hideOnMobile={backHiddenOnMobile} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-[22px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100">
             {title}
