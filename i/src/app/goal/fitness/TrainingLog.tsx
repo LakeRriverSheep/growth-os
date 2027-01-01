@@ -887,8 +887,8 @@ function AddExerciseMenu({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  /** compact 菜单的固定定位坐标（挂到 body 上，避免被当天卡片的 overflow-hidden 裁掉） */
-  const [compactPos, setCompactPos] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
+  /** 菜单的固定定位坐标（挂到 body 上并夹在视口内，避免被窄屏左/右裁掉或被卡片 overflow-hidden 裁掉） */
+  const [menuPos, setMenuPos] = useState<{ left: number; top: number; maxHeight: number; width: number } | null>(null);
   const panelId = useId();
 
   // 触屏防误触：只有「按下到抬起几乎没移动」才算点击选中。
@@ -930,20 +930,20 @@ function AddExerciseMenu({
     return !scrollGuard.current;
   }
 
-  /** compact：按按钮位置算出菜单贴在哪，高度不超过视口剩余空间 */
-  function placeCompact() {
+  /** 按按钮位置算出菜单贴在哪，水平夹在视口内，高度不超过视口剩余空间 */
+  function placeMenu() {
     const el = btnRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const width = 288;
     const margin = 8;
+    const width = Math.max(200, Math.min(288, window.innerWidth - margin * 2));
     const left = Math.min(
       Math.max(margin, r.left + r.width / 2 - width / 2),
       Math.max(margin, window.innerWidth - width - margin),
     );
     const top = r.bottom + 4;
-    const maxHeight = Math.max(200, Math.min(window.innerHeight * 0.7, window.innerHeight - top - margin));
-    setCompactPos({ left, top, maxHeight });
+    const maxHeight = Math.max(160, Math.min(window.innerHeight * 0.7, window.innerHeight - top - margin));
+    setMenuPos({ left, top, maxHeight, width });
   }
 
   function closeMenu() {
@@ -959,7 +959,7 @@ function AddExerciseMenu({
       const target = days.includes(today) ? today : days[0];
       setDate(target);
     }
-    if (compact) placeCompact();
+    placeMenu();
   }
 
   useEffect(() => {
@@ -985,17 +985,17 @@ function AddExerciseMenu({
     };
   }, [open]);
 
-  // 打开后把焦点移进面板（并等 compact 定位完成、portal 真正挂上之后）
+  // 打开后把焦点移进面板（并等定位完成、portal 真正挂上之后）
+  useEffect(() => {
+    if (!open || !menuPos) return;
+    panelRef.current?.focus();
+  }, [open, menuPos]);
+
+  // 菜单挂在 body 上：尺寸变化时重新贴回按钮，页面滚动时收起（面板内部滚动不影响）
   useEffect(() => {
     if (!open) return;
-    if (compact && !compactPos) return;
-    panelRef.current?.focus();
-  }, [open, compact, compactPos]);
-
-  // compact 菜单挂在 body 上：页面滚动 / 尺寸变化时收起或重新贴回按钮
-  useEffect(() => {
-    if (!open || !compact) return;
-    const onResize = () => placeCompact();
+    placeMenu();
+    const onResize = () => placeMenu();
     const onScroll = (e: Event) => {
       if (panelRef.current?.contains(e.target as Node)) return;
       closeMenu();
@@ -1006,7 +1006,7 @@ function AddExerciseMenu({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll, true);
     };
-  }, [open, compact]);
+  }, [open]);
 
   /** 动作分组：选中具体器械大类时是一组平铺；「全部」时按器械大类分段排好，避免各器械混在一起显得凌乱 */
   const moveGroups = useMemo(() => {
@@ -1035,21 +1035,14 @@ function AddExerciseMenu({
       aria-label="添加动作"
       tabIndex={-1}
       data-add-exercise-panel=""
-      style={
-        compact
-          ? {
-              position: "fixed",
-              left: compactPos?.left ?? 0,
-              top: compactPos?.top ?? 0,
-              maxHeight: compactPos?.maxHeight ?? "70vh",
-            }
-          : undefined
-      }
-      className={
-        compact
-          ? "z-50 flex w-72 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70 outline-none"
-          : "absolute left-1/2 top-full z-50 mt-1 flex max-h-[70vh] w-72 -translate-x-1/2 select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70 outline-none"
-      }
+      style={{
+        position: "fixed",
+        left: menuPos?.left ?? 8,
+        top: menuPos?.top ?? 0,
+        width: menuPos?.width ?? 288,
+        maxHeight: menuPos?.maxHeight ?? "70vh",
+      }}
+      className="z-50 flex select-none flex-col overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl shadow-black/70 outline-none"
     >
       {/* 第一级：日期（仅非 compact 多天时显示） */}
       {!compact && days.length > 1 && (
@@ -1193,12 +1186,7 @@ function AddExerciseMenu({
         ＋ {compact ? "加动作" : "加动作"}
       </button>
 
-      {open &&
-        (compact
-          ? compactPos && typeof document !== "undefined"
-            ? createPortal(panel, document.body)
-            : null
-          : panel)}
+      {open && menuPos && typeof document !== "undefined" ? createPortal(panel, document.body) : null}
     </div>
   );
 }
