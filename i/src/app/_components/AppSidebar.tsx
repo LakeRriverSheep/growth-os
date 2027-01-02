@@ -72,8 +72,12 @@ export default function AppSidebar() {
 
       <nav
         aria-label="板块选择栏"
-        className={`glass glass-sheen fixed left-2 top-1/2 z-50 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-[26px] px-2 py-3 transition-all duration-300 sm:flex ${
-          show ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-10 opacity-0"
+        style={{
+          top: "50%",
+          transform: show ? "translate(0, -50%)" : "translate(-3rem, -50%)",
+        }}
+        className={`glass glass-sheen fixed left-2 z-50 hidden flex-col items-center gap-1 rounded-[26px] px-2 py-3 transition-[transform,opacity] duration-300 sm:flex ${
+          show ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onMouseEnter={cancelHide}
         onMouseLeave={scheduleHide}

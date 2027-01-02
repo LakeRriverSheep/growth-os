@@ -128,6 +128,8 @@
 }
 
 /* 所有页面都预留同样宽的滚动条槽：有/无垂直滚动条时页头左边缘不会相差几像素 */
+@layer base {
+@layer base {
 html {
   background-color: #06070a;
   scrollbar-gutter: stable;
@@ -159,6 +161,8 @@ body::before {
     linear-gradient(180deg, #0b0c11 0%, #06070a 46%, #07080c 100%);
 }
 
+@layer components {
+@layer components {
 /* ── Liquid Glass 材质 ───────────────────────────────────── */
 .glass {
   background: var(--glass-bg);
@@ -345,6 +349,10 @@ input:-webkit-autofill:focus {
   }
 }
 
+}
+
+}
+
 /* ── 基础组件：大标题 ─────────────────────────────────────── */
 .ios-screen {
   background: transparent;
@@ -513,6 +521,8 @@ input:-webkit-autofill:focus {
   .ios-footer a {
     transition: none;
   }
+}
+}
 }
 
 /* ── 周计划日历 ─────────────────────────────────────────────
