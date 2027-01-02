@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "I · 电子版的自己",
-  description: "AI 辅助的个人成长软件",
+  description: "个人成长记录工具",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

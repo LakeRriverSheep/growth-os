@@ -209,10 +209,6 @@ export function MarkdownEditor({
   placeholder,
   autoFocus,
   fill,
-  summarizeKind,
-  summarizeDate,
-  initialSummary,
-  onSummarySaved,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -220,25 +216,9 @@ export function MarkdownEditor({
   placeholder?: string;
   autoFocus?: boolean;
   fill?: boolean;
-  summarizeKind?: string;
-  /** 传了日期就把总结按「日期 + summarizeKind」落库，重开/周视图都能看到 */
-  summarizeDate?: string;
-  /** 打开时带回已保存的总结 */
-  initialSummary?: string;
-  /** 总结保存成功后通知父组件，切 tab 回来时 initialSummary 不会还是旧的 */
-  onSummarySaved?: (summary: string) => void;
 }) {
   const [mode, setMode] = useState<"edit" | "preview">("edit");
-  const [summary, setSummary] = useState<string | null>(initialSummary?.trim() || null);
-  const [summarizing, setSummarizing] = useState(false);
-  const [summarizeError, setSummarizeError] = useState<string | null>(null);
   const taRef = useRef<HTMLTextAreaElement | null>(null);
-
-  // 父组件从库里重新拉到总结（全局撤销还原 / 重新打开）时同步过来
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 同步父组件重新拉到的总结（撤销还原）
-    setSummary(initialSummary?.trim() || null);
-  }, [initialSummary]);
 
   // 非 fill：自动增高，内容撑开，不出现内部滚动条，整页随之滚动
   useEffect(() => {
@@ -255,43 +235,6 @@ export function MarkdownEditor({
   const textareaCls = fill
     ? "min-h-0 w-full flex-1 resize-none bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-500 outline-none"
     : "min-h-[40dvh] w-full resize-none overflow-hidden bg-transparent text-base leading-7 text-zinc-100 placeholder-zinc-500 outline-none";
-
-  async function handleSummarize() {
-    const text = value.trim();
-    if (!text) {
-      setSummary(null);
-      setSummarizeError("还没有内容，先写点什么再总结");
-      return;
-    }
-    setSummarizing(true);
-    setSummarizeError(null);
-    try {
-      const res = await fetch("/api/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: value,
-          kind: summarizeKind,
-          date: summarizeDate,
-          type: summarizeKind,
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        summary?: string;
-        error?: string;
-      } | null;
-      if (!res.ok || !data?.summary) {
-        throw new Error(data?.error || "总结失败");
-      }
-      setSummary(data.summary);
-      onSummarySaved?.(data.summary);
-    } catch (e) {
-      setSummary(null);
-      setSummarizeError(e instanceof Error ? e.message : "总结失败");
-    } finally {
-      setSummarizing(false);
-    }
-  }
 
   return (
     <div className={fill ? "flex min-h-0 flex-1 flex-col" : ""}>
@@ -316,47 +259,8 @@ export function MarkdownEditor({
         >
           预览
         </button>
-        <button
-          type="button"
-          onClick={handleSummarize}
-          disabled={summarizing}
-          aria-busy={summarizing}
-          className={`inline-flex min-h-11 items-center rounded-lg px-3 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            summarizing
-              ? "text-amber-400"
-              : "text-amber-400 hover:bg-zinc-800 hover:text-amber-300"
-          }`}
-        >
-          {summarizing ? "总结中…" : "AI 总结"}
-        </button>
       </div>
 
-      {summary && (
-        <div className="mb-2 shrink-0 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-          <div className="mb-1 flex items-center justify-between">
-            <p className="text-xs font-semibold text-amber-400">✨ AI 总结</p>
-            <button
-              type="button"
-              onClick={() => setSummary(null)}
-              aria-label="关闭 AI 总结"
-              className="-my-1.5 -mr-1 flex h-9 items-center rounded-lg px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-            >
-              关闭
-            </button>
-          </div>
-          <div className="max-h-[40vh] overflow-y-auto">
-            <Markdown source={summary} />
-          </div>
-        </div>
-      )}
-      {summarizeError && (
-        <div
-          role="alert"
-          className="mb-2 shrink-0 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-400"
-        >
-          {summarizeError}
-        </div>
-      )}
       {mode === "edit" ? (
         <textarea
           ref={taRef}

@@ -47,9 +47,6 @@ export default function EntryDayView({ date }: { date: string }) {
   const contentFor = (type: EntryType): string =>
     entries.find((e) => e.type === type)?.content ?? "";
 
-  const summaryFor = (type: EntryType): string =>
-    entries.find((e) => e.type === type)?.summary?.trim() ?? "";
-
   /** 保存成功后同步内存里的 entries：切 tab 再回来时 initial 不会还是旧内容 */
   const rememberEntry = (type: EntryType, content: string) => {
     setEntries((prev) => {
@@ -62,22 +59,6 @@ export default function EntryDayView({ date }: { date: string }) {
       return [
         ...prev,
         { id: 0, date, type, content, updated_at: "" } satisfies DailyEntry,
-      ];
-    });
-  };
-
-  /** AI 总结落库后同步内存：切 tab / 关掉面板再回来时 summary 还在 */
-  const rememberSummary = (type: EntryType, summary: string) => {
-    setEntries((prev) => {
-      const idx = prev.findIndex((e) => e.type === type);
-      if (idx >= 0) {
-        const next = prev.slice();
-        next[idx] = { ...next[idx], summary };
-        return next;
-      }
-      return [
-        ...prev,
-        { id: 0, date, type, content: "", summary, updated_at: "" } satisfies DailyEntry,
       ];
     });
   };
@@ -115,9 +96,7 @@ export default function EntryDayView({ date }: { date: string }) {
           date={date}
           rev={rev}
           initial={contentFor("reflect")}
-          initialSummary={summaryFor("reflect")}
           onSaved={(content) => rememberEntry("reflect", content)}
-          onSummarySaved={(summary) => rememberSummary("reflect", summary)}
         />
       ) : (
         <FreeEditor
@@ -126,9 +105,7 @@ export default function EntryDayView({ date }: { date: string }) {
           type={active}
           rev={rev}
           initial={contentFor(active)}
-          initialSummary={summaryFor(active)}
           onSaved={(content) => rememberEntry(active, content)}
-          onSummarySaved={(summary) => rememberSummary(active, summary)}
         />
       )}
     </main>
@@ -140,17 +117,13 @@ function ReflectEditor({
   date,
   rev,
   initial,
-  initialSummary,
   onSaved,
-  onSummarySaved,
 }: {
   date: string;
   /** 全局撤销后 +1：内容要换回库里的版本 */
   rev: number;
   initial: string;
-  initialSummary: string;
   onSaved: (content: string) => void;
-  onSummarySaved: (summary: string) => void;
 }) {
   const [questions, setQuestions] = useState<ReflectQuestion[]>(REFLECT_QUESTIONS);
   const [answers, setAnswers] = useState<Record<string, string>>(() => parseAnswers(initial));
@@ -329,10 +302,6 @@ function ReflectEditor({
           onBlur={() => void flush()}
           placeholder="自由记录今天的反思…"
           fill
-          summarizeKind="reflect"
-          summarizeDate={date}
-          initialSummary={initialSummary}
-          onSummarySaved={onSummarySaved}
         />
       </div>
     </div>
@@ -387,18 +356,14 @@ function FreeEditor({
   type,
   rev,
   initial,
-  initialSummary,
   onSaved,
-  onSummarySaved,
 }: {
   date: string;
   type: EntryType;
   /** 全局撤销后 +1：内容要换回库里的版本 */
   rev: number;
   initial: string;
-  initialSummary: string;
   onSaved: (content: string) => void;
-  onSummarySaved: (summary: string) => void;
 }) {
   const [content, setContent] = useState(initial);
   const { status, flush, adopt } = useAutoSave({
@@ -442,10 +407,6 @@ function FreeEditor({
         }
         autoFocus
         fill
-        summarizeKind={type}
-        summarizeDate={date}
-        initialSummary={initialSummary}
-        onSummarySaved={onSummarySaved}
       />
     </div>
   );
