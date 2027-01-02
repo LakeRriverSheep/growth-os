@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IconCalendar,
   IconDumbbell,
@@ -11,7 +11,6 @@ import {
   IconUtensils,
 } from "./ui/navIcons";
 
-// 桌面端左侧可收缩选择栏（手机端隐藏，走底部液态玻璃导航）
 const NAV = [
   {
     href: "/",
@@ -25,40 +24,69 @@ const NAV = [
   { href: "/me", label: "我", icon: <IconUser />, match: (p: string) => p.startsWith("/me") },
 ];
 
+const HIDE_DELAY = 500;
+
+/** 桌面端悬浮岛导航（竖向液态玻璃）：
+ *  平时完全收起、不占布局；鼠标贴近屏幕左缘才浮出，悬停内容上方（不同平面）。
+ *  手机端不渲染，走底部液态玻璃导航。 */
 export default function AppSidebar() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  const [show, setShow] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const cancelHide = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+  const scheduleHide = useCallback(() => {
+    cancelHide();
+    timer.current = setTimeout(() => setShow(false), HIDE_DELAY);
+  }, [cancelHide]);
+
+  useEffect(() => () => cancelHide(), [cancelHide]);
+
+  // Esc 也能收起
   useEffect(() => {
-    if (localStorage.getItem("i-sidebar") === "0") setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShow(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const toggle = () => {
-    setOpen((v) => {
-      localStorage.setItem("i-sidebar", v ? "0" : "1");
-      return !v;
-    });
-  };
-
   return (
-    <aside
-      className={`glass sticky top-0 hidden h-dvh shrink-0 flex-col rounded-[22px] p-3 transition-[width] duration-300 sm:flex ${
-        open ? "w-60" : "w-[72px]"
-      }`}
-      aria-label="板块选择栏"
-    >
-      <Link
-        href="/"
-        className="flex h-12 items-center gap-2.5 rounded-xl px-2 transition-colors hover:bg-white/[0.06]"
-        title="周计划"
-      >
-        <span className="glass-title w-8 shrink-0 text-center text-[24px] font-bold leading-none">
-          I
-        </span>
-        {open && <span className="truncate text-[12px] text-zinc-500">电子版的自己</span>}
-      </Link>
+    <>
+      {/* 左缘感应条：鼠标贴近屏幕最左侧时唤出悬浮岛；点击可切换（触屏板兜底） */}
+      <div
+        className="fixed left-0 top-0 z-40 hidden h-dvh w-5 sm:block"
+        onMouseEnter={() => {
+          cancelHide();
+          setShow(true);
+        }}
+        onMouseLeave={scheduleHide}
+        onClick={() => setShow((v) => !v)}
+        aria-hidden="true"
+      />
 
-      <nav className="mt-3 flex min-h-0 flex-1 flex-col gap-1">
+      <nav
+        aria-label="板块选择栏"
+        className={`glass glass-sheen fixed left-2 top-1/2 z-50 hidden -translate-y-1/2 flex-col items-center gap-1 rounded-[26px] px-2 py-3 transition-all duration-300 sm:flex ${
+          show ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-10 opacity-0"
+        }`}
+        onMouseEnter={cancelHide}
+        onMouseLeave={scheduleHide}
+      >
+        <Link
+          href="/"
+          title="周计划"
+          className="glass-title flex h-10 w-10 items-center justify-center text-[22px] font-bold leading-none"
+        >
+          I
+        </Link>
+        <span className="my-1 h-px w-7 bg-white/10" aria-hidden="true" />
+
         {NAV.map((n) => {
           const active = n.match(pathname);
           return (
@@ -66,47 +94,19 @@ export default function AppSidebar() {
               key={n.href}
               href={n.href}
               title={n.label}
+              aria-label={n.label}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors ${
-                open ? "" : "justify-center px-0"
-              } ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors ${
                 active
-                  ? "bg-white/[0.12] font-medium text-white"
-                  : "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100"
+                  ? "bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
+                  : "text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-100"
               }`}
             >
-              <span className="shrink-0" aria-hidden="true">
-                {n.icon}
-              </span>
-              {open && <span className="truncate">{n.label}</span>}
+              {n.icon}
             </Link>
           );
         })}
       </nav>
-
-      <div className="flex flex-col items-start gap-1">
-        {open && (
-          <a
-            href="https://beian.miit.gov.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 text-[11px] leading-4 text-zinc-600 transition-colors hover:text-zinc-400"
-          >
-            湘ICP备2026064534号
-          </a>
-        )}
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={open ? "收起选择栏" : "展开选择栏"}
-          title={open ? "收起" : "展开"}
-          className="flex min-h-11 w-full items-center justify-center rounded-xl text-zinc-500 transition-colors hover:bg-white/[0.06] hover:text-zinc-100"
-        >
-          <span aria-hidden="true" className={`text-lg leading-none transition-transform duration-300 ${open ? "" : "rotate-180"}`}>
-            ‹
-          </span>
-        </button>
-      </div>
-    </aside>
+    </>
   );
 }

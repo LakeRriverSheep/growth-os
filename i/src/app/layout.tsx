@@ -25,10 +25,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN" className="h-full antialiased">
       <body className="min-h-full">
-      <div className="flex min-h-dvh">
-        <AppSidebar />
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-      </div>
+      <AppSidebar />
+      {children}
+      <a
+        href="https://beian.miit.gov.cn/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-2 right-3 z-30 hidden text-[11px] text-zinc-600 transition-colors hover:text-zinc-400 sm:block"
+      >
+        湘ICP备2026064534号
+      </a>
       <UndoBar />
       <BottomNav />
       </body>
