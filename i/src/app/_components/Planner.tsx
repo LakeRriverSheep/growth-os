@@ -31,6 +31,7 @@ import {
 } from "@/lib/planner";
 import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
 import WeekStats, { type DayStat } from "./WeekStats";
+import WeekNav from "./WeekNav";
 import { dayItems, dayMinutes, freeMinutes } from "@/lib/stats";
 import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
@@ -806,32 +807,21 @@ export default function Planner() {
 
   return (
     <div className="flex h-[100dvh] flex-col bg-transparent text-zinc-100">
-      {/* 顶栏：全站统一骨架 + 唯一返回箭头；向下滚内容时收起 */}
-      <header className={`${SITE_HEADER_CLASS} shrink-0 ${HEADER_COLLAPSE_CLASS} ${headerHeightClass(headerHidden)}`}>
-        <div className={SITE_HEADER_INNER_CLASS}>
-          <BackButton hideOnMobile />
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="text-[17px] font-semibold leading-tight tracking-[-0.02em] text-zinc-100 sm:text-[22px]">
-              周计划
-            </span>
-          </div>
-
-          <div className="min-w-0 shrink-0 truncate text-[12px] text-zinc-400 sm:text-sm sm:text-zinc-300">
-            <span className="md:hidden">
-              第 {termWeek(focusDate)} 周 · {monthDayCn(focusDate)}
-            </span>
-            <span className="hidden md:inline">
-              <span className="text-zinc-400">
-                第 {weekNo} 周 {monthDayCn(monday)}–{monthDayCn(addDays(monday, 6))}
-              </span>
-            </span>
-          </div>
-        </div>
-      </header>
 
 
       {/* 本周时长统计：8 类合计 + 上周环比 + 7 天构成条 */}
-      <WeekStats byDay={weekByDay} today={today} />
+      <WeekStats
+        byDay={weekByDay}
+        today={today}
+        right={
+          <WeekNav
+            monday={monday}
+            isThisWeek={!!today && monday === mondayOf(today)}
+            onShift={shiftWeek}
+            onToday={() => setAnchor(todayYmd())}
+          />
+        }
+      />
 
       {/* 表头：在滚动容器之外，所以纵向永远贴顶；横向靠 translateX 跟着走 */}
       <div

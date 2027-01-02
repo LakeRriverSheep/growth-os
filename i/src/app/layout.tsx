@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import UndoBar from "./_components/UndoBar";
 import BottomNav from "./_components/BottomNav";
+import AppSidebar from "./_components/AppSidebar";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,10 +24,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
-        {children}
-        <BottomNav />
-        <UndoBar />
+      <body className="min-h-full">
+      <div className="flex min-h-dvh">
+        <AppSidebar />
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      </div>
+      <UndoBar />
+      <BottomNav />
       </body>
     </html>
   );

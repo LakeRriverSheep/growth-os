@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { addDays, monthDayCn } from "@/lib/date";
 import { KIND_LIST, KIND_META, type EventKind } from "@/lib/planner";
 import {
@@ -30,7 +30,16 @@ function dayTooltip(d: DayStat): string {
 
 /** 周计划顶部的时长统计条：8 类本周合计 + 上周环比 + 7 天构成条。
  *  口径与时间轴渲染一致（axisRange）；课程与自排日程都计入。 */
-export default function WeekStats({ byDay, today }: { byDay: DayStat[]; today: string }) {
+export default function WeekStats({
+  byDay,
+  today,
+  right,
+}: {
+  byDay: DayStat[];
+  today: string;
+  /** 右侧插槽：周切换等控件，与本条融为一体 */
+  right?: ReactNode;
+}) {
   const totals = useMemo(() => sumMinutes(byDay.map((d) => d.byKind)), [byDay]);
   const weekFree = useMemo(() => byDay.reduce((s, d) => s + d.free, 0), [byDay]);
   const totalAll = useMemo(
@@ -158,6 +167,7 @@ export default function WeekStats({ byDay, today }: { byDay: DayStat[]; today: s
             本周还没有日程安排
           </p>
         )}
+        {right && <div className="ml-auto flex shrink-0 items-center pr-1">{right}</div>}
       </div>
     </section>
   );
