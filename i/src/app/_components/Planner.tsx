@@ -30,6 +30,8 @@ import {
   type PlanEvent,
 } from "@/lib/planner";
 import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
+import WeekStats, { type DayStat } from "./WeekStats";
+import { dayItems, dayMinutes, freeMinutes } from "@/lib/stats";
 import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
 import { useMarqueeSelect, type MarqueeEvent } from "./useMarqueeSelect";
@@ -223,6 +225,16 @@ export default function Planner() {
 
   /** 框选索引：dom 块 key（`${date}|${block.key}`）→ 这个块里能删的日程。
    *  打包块展开成里面所有自己排的日程；课程块不入表（不可选）。 */
+  // 本周 7 天的时长统计（含课程与自排日程，口径与时间轴一致）
+  const weekByDay = useMemo<DayStat[]>(() => {
+    if (!monday) return [];
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(monday, i);
+      const m = dayMinutes(dayItems(date, events, overrides));
+      return { date, byKind: m.byKind, free: freeMinutes(m.union) };
+    });
+  }, [monday, events, overrides]);
+
   const blockIndex = useMemo(() => {
     const map = new Map<string, MarqueeEvent[]>();
     for (const { date, blocks } of board) {
@@ -817,6 +829,9 @@ export default function Planner() {
         </div>
       </header>
 
+
+      {/* 本周时长统计：8 类合计 + 上周环比 + 7 天构成条 */}
+      <WeekStats byDay={weekByDay} today={today} />
 
       {/* 表头：在滚动容器之外，所以纵向永远贴顶；横向靠 translateX 跟着走 */}
       <div
