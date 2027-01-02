@@ -30,7 +30,6 @@ import {
   type PlanEvent,
 } from "@/lib/planner";
 import EventSheet, { type SheetPayload, type SheetState } from "./EventSheet";
-import VoicePanel from "./VoicePanel";
 import { DayColumn, DayHead } from "./DayColumn";
 import { useBlockDrag, type DropResult } from "./useBlockDrag";
 import { useMarqueeSelect, type MarqueeEvent } from "./useMarqueeSelect";
@@ -82,7 +81,6 @@ export default function Planner() {
   const [sheet, setSheet] = useState<SheetState | null>(null);
   /** 拖拽复制松手后的待选粘贴范围 */
   const [paste, setPaste] = useState<PasteOffer | null>(null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const [layout, setLayout] = useState<Layout>({
     w: 0,
     h: 0,
@@ -816,30 +814,6 @@ export default function Planner() {
               </span>
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setVoiceOpen(true)}
-            aria-label="语音 / 文字添加日程"
-            title="语音 / 文字添加日程"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-zinc-800 hover:text-white"
-          >
-            {/* lucide mic */}
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M12 19v3" />
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-              <rect x="9" y="2" width="6" height="13" rx="3" />
-            </svg>
-          </button>
         </div>
       </header>
 
@@ -957,11 +931,6 @@ export default function Planner() {
           onSave={handleSave}
           onDelete={handleDelete}
         />
-      )}
-
-      {/* 语音 / 文字添加日程：解析 → 预览 → 批量执行（一次撤销） */}
-      {voiceOpen && (
-        <VoicePanel onClose={() => setVoiceOpen(false)} onDone={() => setVersion((v) => v + 1)} />
       )}
 
       {/* 拖动中的浮动小卡片：跟着指针走，内容跟源块一致 */}
