@@ -27,7 +27,9 @@ const NAV = [
 ];
 
 const inputCls =
-  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#5b8cff]";
+  "h-10 w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 text-[14px] text-zinc-100 outline-none backdrop-blur-xl transition-colors placeholder:text-zinc-500 focus:border-[#5b8cff]";
+const areaCls =
+  "w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none backdrop-blur-xl transition-colors placeholder:text-zinc-500 focus:border-[#5b8cff] resize-none";
 const addBtn =
   "inline-flex min-h-10 items-center rounded-full border border-dashed border-white/20 px-4 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-white/40 hover:text-zinc-100";
 const delBtn =
@@ -90,40 +92,88 @@ function StringListEditor({
   items,
   onChange,
   placeholder = "写一条…",
+  variant = "chip",
 }: {
   items: string[];
   onChange: (v: string[]) => void;
   placeholder?: string;
+  /** chip：短语词条（胶囊，回车添加）；line：长句（单行输入框逐条） */
+  variant?: "chip" | "line";
 }) {
+  const [draft, setDraft] = useState("");
+  const commit = () => {
+    const v = draft.trim();
+    if (!v) return;
+    onChange([...items, v]);
+    setDraft("");
+  };
+
+  if (variant === "line") {
+    return (
+      <div className="space-y-2">
+        {items.map((s, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input
+              value={s}
+              placeholder={placeholder}
+              onChange={(e) => {
+                const a = items.slice();
+                a[i] = e.target.value;
+                onChange(a);
+              }}
+              className={inputCls}
+            />
+            <button
+              type="button"
+              onClick={() => onChange(items.filter((_, j) => j !== i))}
+              className={delBtn}
+              title="删除"
+              aria-label="删除这一条"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={() => onChange([...items, ""])} className={addBtn}>
+          + 添加一条
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="flex flex-wrap items-center gap-2">
       {items.map((s, i) => (
-        <div key={i} className="flex items-start gap-2">
-          <textarea
-            value={s}
-            rows={2}
-            placeholder={placeholder}
-            onChange={(e) => {
-              const a = items.slice();
-              a[i] = e.target.value;
-              onChange(a);
-            }}
-            className={inputCls + " min-h-[40px] resize-y"}
-          />
+        <span
+          key={i}
+          className="inline-flex h-9 max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] pl-3.5 pr-1.5"
+        >
+          <span className="min-w-0 truncate text-[14px] text-zinc-100">{s}</span>
           <button
             type="button"
             onClick={() => onChange(items.filter((_, j) => j !== i))}
-            className={delBtn}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[13px] text-zinc-500 transition-colors hover:bg-white/10 hover:text-zinc-100"
             title="删除"
-            aria-label="删除这一条"
+            aria-label={`删除 ${s}`}
           >
             ×
           </button>
-        </div>
+        </span>
       ))}
-      <button type="button" onClick={() => onChange([...items, ""])} className={addBtn}>
-        + 添加一条
-      </button>
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+        }}
+        onBlur={commit}
+        placeholder={placeholder + "，回车添加"}
+        aria-label={placeholder}
+        className="h-9 w-44 rounded-full border border-dashed border-white/20 bg-transparent px-3.5 text-[14px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-solid focus:border-[#5b8cff]"
+      />
     </div>
   );
 }
@@ -154,7 +204,7 @@ function ProfileEditor({
               value={g.group}
               onChange={(e) => setGroup(gi, e.target.value)}
               placeholder="分组名"
-              className={inputCls + " font-medium"}
+              className={inputCls + " w-44 shrink-0 font-medium"}
             />
             <button
               onClick={() => onChange(profile.filter((_, j) => j !== gi))}
@@ -215,14 +265,14 @@ function ActionsEditor({
           </div>
           <textarea
             value={a.action}
-            rows={2}
+            rows={3}
             onChange={(e) => {
               const arr = actions.slice();
               arr[i] = { ...arr[i], action: e.target.value };
               onChange(arr);
             }}
             placeholder="为此要做什么…"
-            className={inputCls + " mt-2 resize-y"}
+            className={areaCls + " mt-2"}
           />
         </div>
       ))}
@@ -269,7 +319,7 @@ function NotesEditor({
             rows={4}
             onChange={(e) => set(i, { text: e.target.value })}
             placeholder="内容…"
-            className={inputCls + " mt-2 resize-y"}
+            className={areaCls + " mt-2"}
           />
         </div>
       ))}
@@ -612,9 +662,9 @@ export default function IdentityView() {
           {editing ? (
             <textarea
               value={data.statement}
-              rows={2}
+              rows={3}
               onChange={(e) => update((d) => ({ ...d, statement: e.target.value }))}
-              className={inputCls + " mt-8 max-w-3xl resize-y text-[20px] leading-8"}
+              className={areaCls + " mt-8 max-w-3xl text-[17px] leading-7"}
             />
           ) : (
             <p className="mt-7 max-w-3xl text-[21px] font-medium leading-[1.5] tracking-tight text-zinc-100 sm:text-[27px]">
@@ -747,6 +797,7 @@ export default function IdentityView() {
                 items={data.motives}
                 onChange={(v) => setList("motives", v)}
                 placeholder="动机"
+                variant="line"
               />
             ) : (
               <ol className="space-y-2.5">
@@ -894,6 +945,7 @@ export default function IdentityView() {
                 items={data.quotes}
                 onChange={(v) => setList("quotes", v)}
                 placeholder="金句"
+                variant="line"
               />
             ) : (
               <ul className="divide-y divide-white/[0.07]">
@@ -921,6 +973,7 @@ export default function IdentityView() {
                 items={data.dailyQuestions}
                 onChange={(v) => setList("dailyQuestions", v)}
                 placeholder="每日问题"
+                variant="line"
               />
             ) : (
               <ol className="grid gap-2 sm:grid-cols-2">
