@@ -9,7 +9,7 @@ export default function NotFound() {
         <p className="ios-subtitle mt-3">换个入口继续吧</p>
         <Link
           href="/"
-          className="mt-8 flex h-12 items-center justify-center rounded-xl bg-[#0a84ff] text-[15px] font-medium text-white transition-opacity hover:opacity-90"
+          className="glass-pill glass-pill--primary mt-8 h-12 w-full"
         >
           返回首页
         </Link>

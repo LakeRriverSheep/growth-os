@@ -10,7 +10,7 @@ type Card = { id: string; kind?: string; title?: string; date?: string; updated?
 >;
 
 const KIND: Record<string, { label: string; tone: string }> = {
-  reflection: { label: "反思", tone: "text-[#0a84ff] bg-[rgba(10,132,255,0.14)]" },
+  reflection: { label: "反思", tone: "text-[#5b8cff] bg-[rgba(91,140,255,0.14)]" },
   rule: { label: "规则", tone: "text-[#ff9f0a] bg-[rgba(255,159,10,0.14)]" },
   principle: { label: "思想", tone: "text-[#bf5af2] bg-[rgba(191,90,242,0.14)]" },
   thought: { label: "一句话", tone: "text-[#30d158] bg-[rgba(48,209,88,0.14)]" },
@@ -110,7 +110,7 @@ export default function CardsSection() {
         </p>
         <a
           href="/cards.html"
-          className="mt-4 inline-flex h-11 items-center rounded-xl bg-[#0a84ff] px-4 text-[14px] font-medium text-white transition-opacity hover:opacity-90"
+          className="glass-pill glass-pill--primary mt-4"
         >
           打开旧卡片库
         </a>
@@ -134,7 +134,7 @@ export default function CardsSection() {
         onChange={(e) => setQ(e.target.value)}
         placeholder="搜索卡片内容…"
         aria-label="搜索卡片内容"
-        className="mb-3 h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-[14px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#0a84ff]"
+        className="mb-3 h-11 w-full rounded-xl border border-white/10 bg-black/40 px-3.5 text-[14px] text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#5b8cff]"
       />
 
       <ul className="divide-y divide-white/[0.07]">

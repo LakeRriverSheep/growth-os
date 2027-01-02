@@ -426,14 +426,14 @@ export default function TrainingLog() {
     );
   };
 
-  if (!monday) return <div className="min-h-[100dvh] bg-zinc-950" />;
+  if (!monday) return <div className="min-h-[100dvh] bg-transparent" />;
 
   const isThisWeek = monday === mondayOf(today);
   const weekSets = rows.length;
   const weekLoad = rows.reduce((s, r) => s + setVolume(r.exercise_name, r.weight, r.reps), 0);
 
   return (
-    <div className="min-h-[100dvh] bg-zinc-950 text-zinc-100">
+    <div className="min-h-[100dvh] bg-transparent text-zinc-100">
       <header
         className={`${SITE_HEADER_CLASS} ${HEADER_SLIDE_CLASS} ${headerSlideClass(headerHidden)}`}
       >

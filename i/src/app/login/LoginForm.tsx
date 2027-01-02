@@ -47,7 +47,7 @@ export default function LoginForm() {
         aria-describedby={err ? "login-err" : undefined}
         value={pw}
         onChange={(e) => setPw(e.target.value)}
-        className="h-12 w-full rounded-xl border border-white/[0.09] bg-[#1c1c1e] px-4 text-[15px] text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-[#0a84ff]"
+        className="h-12 w-full rounded-[14px] border border-white/10 bg-white/[0.05] px-4 text-[15px] text-zinc-100 outline-none backdrop-blur-xl transition-colors placeholder:text-zinc-500 focus:border-[#5b8cff]"
       />
       {err && (
         <p id="login-err" role="alert" className="text-center text-[13px] text-red-400">
@@ -57,7 +57,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={busy || !pw}
-        className="h-12 w-full rounded-xl bg-[#0a84ff] text-[15px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+        className="glass-pill glass-pill--primary h-12 w-full"
       >
         {busy ? "进入中…" : "进入"}
       </button>

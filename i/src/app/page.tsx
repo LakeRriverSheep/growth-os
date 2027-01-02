@@ -69,7 +69,7 @@ export default async function Home() {
       <main className="ios-page flex-1">
         <header>
           <p className="ios-eyebrow">{dateLabel()}</p>
-          <h1 className="ios-large-title">I</h1>
+          <h1 className="ios-large-title glass-title">I</h1>
           <p className="ios-subtitle">电子版的自己</p>
         </header>
 

@@ -11,7 +11,7 @@ import { HEADER_COLLAPSE_CLASS, headerHeightClass, useScrollAway } from "./useSc
  * SITE_HEADER_* 也供 /planner、/goal/fitness 这类自带复杂顶栏内容的页面复用。
  */
 export const SITE_HEADER_CLASS =
-  "sticky top-0 z-40 border-b border-white/[0.06] bg-black/70 backdrop-blur-2xl";
+  "glass-bar sticky top-0 z-40";
 /** 手机贴边 px-4、紧凑 52px；桌面通栏 px-2、箭头贴屏幕最左 */
 export const SITE_HEADER_INNER_CLASS =
   "flex min-h-[52px] w-full flex-wrap items-center gap-2 px-4 sm:min-h-14 sm:gap-3 sm:px-2";

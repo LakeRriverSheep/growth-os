@@ -27,13 +27,13 @@ export default function Error({
           <button
             type="button"
             onClick={reset}
-            className="h-12 rounded-xl bg-[#0a84ff] text-[15px] font-medium text-white transition-opacity hover:opacity-90"
+            className="glass-pill glass-pill--primary h-12 w-full"
           >
             重试
           </button>
           <Link
             href="/"
-            className="flex h-12 items-center justify-center rounded-xl bg-white/[0.06] text-[15px] text-zinc-200 transition-colors hover:bg-white/[0.12]"
+            className="glass-pill h-12 w-full"
           >
             返回首页
           </Link>

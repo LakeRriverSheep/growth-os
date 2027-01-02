@@ -14,7 +14,7 @@ export default async function EntryDayPage({
   const dayBtn =
     "flex h-11 w-11 items-center justify-center rounded-xl text-lg text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100";
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-[100dvh] flex-col bg-transparent text-zinc-100">
       <PageHeader
         title={`${monthDayCn(date)} ${weekdayCn(date)}`}
         sub="规划反思"

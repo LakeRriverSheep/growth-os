@@ -787,13 +787,13 @@ export default function Planner() {
     return () => window.removeEventListener("keydown", onKey);
   }, [shiftWeek]);
 
-  if (!monday) return <div className="h-[100dvh] bg-zinc-950" />;
+  if (!monday) return <div className="h-[100dvh] bg-transparent" />;
 
   const md = parseYmd(monday);
   const weekNo = termWeek(monday);
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex h-[100dvh] flex-col bg-transparent text-zinc-100">
       {/* 顶栏：全站统一骨架 + 唯一返回箭头；向下滚内容时收起 */}
       <header className={`${SITE_HEADER_CLASS} shrink-0 ${HEADER_COLLAPSE_CLASS} ${headerHeightClass(headerHidden)}`}>
         <div className={SITE_HEADER_INNER_CLASS}>
@@ -820,7 +820,7 @@ export default function Planner() {
 
       {/* 表头：在滚动容器之外，所以纵向永远贴顶；横向靠 translateX 跟着走 */}
       <div
-        className="flex shrink-0 select-none border-b border-zinc-800 bg-zinc-950"
+        className="glass-bar flex shrink-0 select-none"
         style={{ height: HEAD_H }}
       >
         <div
@@ -861,7 +861,7 @@ export default function Planner() {
         >
           {/* 时间轴：纵向随内容、横向钉住 */}
           <aside
-            className="sticky left-0 z-30 shrink-0 border-r border-zinc-800/80 bg-zinc-950"
+            className="sticky left-0 z-30 shrink-0 border-r border-white/[0.08] bg-[#0a0b0f]/88 backdrop-blur-xl"
             style={{ width: AXIS_W, height: contentH }}
           >
             {hours.map((h) => (

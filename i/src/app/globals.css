@@ -3,29 +3,40 @@
 /* ── Apple HIG 设计令牌（深色语义色） ──────────────────────────
    取值对齐 iOS/macOS Dark Mode 系统色；正文对比度 ≥ 4.5:1 */
 :root {
-  --background: #000000;
+  --background: #06070a;
   --foreground: #ffffff;
 
-  --ios-bg: #000000;          /* 分组背景 */
-  --ios-card: #1c1c1e;        /* 卡片 / 分组列表 */
-  --ios-card-2: #2c2c2e;      /* 二级填充（hover / 选中） */
-  --ios-fill: #3a3a3c;        /* 控件填充 */
-  --ios-separator: rgba(84, 84, 88, 0.65);
+  --ios-bg: #06070a;          /* 钛黑 */
+  --ios-card: rgba(255, 255, 255, 0.055);
+  --ios-card-2: rgba(255, 255, 255, 0.09);
+  --ios-fill: rgba(255, 255, 255, 0.14);
+  --ios-separator: rgba(255, 255, 255, 0.085);
   --ios-label: #ffffff;
-  --ios-2nd: rgba(235, 235, 245, 0.6);
-  --ios-3rd: rgba(235, 235, 245, 0.3);
+  --ios-2nd: rgba(235, 237, 245, 0.62);
+  --ios-3rd: rgba(235, 237, 245, 0.34);
 
-  --ios-blue: #0a84ff;
+  --ios-blue: #5b8cff;
   --ios-green: #30d158;
   --ios-orange: #ff9f0a;
-  --ios-pink: #ff375f;
-  --ios-purple: #bf5af2;
-  --ios-teal: #40c8e0;
-  --ios-indigo: #5e5ce6;
+  --ios-pink: #ff5c7a;
+  --ios-purple: #a78bfa;
+  --ios-teal: #4cc9e0;
+  --ios-indigo: #6f7bff;
 
-  --ios-radius-card: 16px;
-  --ios-radius-list: 12px;
-  --ios-radius-ctl: 12px;
+  /* Liquid Glass 材质 */
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  --glass-stroke: rgba(255, 255, 255, 0.1);
+  --glass-blur: 22px;
+  --glass-sat: 165%;
+  --titan-text: linear-gradient(180deg, #ffffff 0%, #e6e9ef 34%, #8f96a3 64%, #eef2f8 100%);
+  --titan-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.38) 0%, rgba(255, 255, 255, 0.06) 28%, rgba(255, 255, 255, 0) 55%);
+  --aurora-blue: rgba(86, 108, 255, 0.2);
+  --aurora-purple: rgba(150, 96, 255, 0.16);
+  --aurora-teal: rgba(64, 186, 220, 0.12);
+
+  --ios-radius-card: 26px;
+  --ios-radius-list: 22px;
+  --ios-radius-ctl: 14px;
   --ios-ease: cubic-bezier(0.32, 0.72, 0, 1);
 
   --font-apple: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
@@ -38,10 +49,12 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-apple);
   --font-mono: var(--font-mono-apple);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 26px;
+  --radius-3xl: 32px;
 }
 
 /* ── 语义 Token 换肤 ───────────────────────────────────────
@@ -92,35 +105,36 @@
 
   --color-rose-50: #ffe8ee;
   --color-rose-300: #ff8fa8;
-  --color-rose-400: #ff375f;
+  --color-rose-400: #ff5c7a;
   --color-rose-950: #4a1226;
 
   --color-pink-50: #ffe8ee;
-  --color-pink-400: #ff6482;
+  --color-pink-400: #ff7a94;
 
   --color-sky-50: #e3f2ff;
   --color-sky-300: #7cc4ff;
-  --color-sky-400: #0a84ff;
-  --color-sky-500: #007aff;
+  --color-sky-400: #5b8cff;
+  --color-sky-500: #4a7cff;
 
   --color-indigo-50: #e9e8ff;
-  --color-indigo-400: #5e5ce6;
+  --color-indigo-400: #6f7bff;
 
   --color-purple-50: #f2e8ff;
-  --color-purple-400: #bf5af2;
+  --color-purple-400: #a78bfa;
 
-  --color-cyan-300: #40c8e0;
+  --color-cyan-300: #4cc9e0;
   --color-cyan-950: #0a3d4a;
-  --color-teal-400: #40c8e0;
+  --color-teal-400: #4cc9e0;
 }
 
 /* 所有页面都预留同样宽的滚动条槽：有/无垂直滚动条时页头左边缘不会相差几像素 */
 html {
+  background-color: #06070a;
   scrollbar-gutter: stable;
 }
 
 body {
-  background: var(--background);
+  background: transparent;
   color: var(--foreground);
   font-family: var(--font-apple);
   -webkit-font-smoothing: antialiased;
@@ -128,6 +142,134 @@ body {
   color-scheme: dark;
   /* 固定标签栏不遮挡键盘焦点（WCAG 2.4.11） */
   scroll-padding-bottom: 84px;
+}
+
+/* 全域极光背景：钛黑基座 + 低饱和蓝紫青，固定层不随页面滚动 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 700px at 12% -8%, var(--aurora-blue), transparent 62%),
+    radial-gradient(900px 620px at 92% 4%, var(--aurora-purple), transparent 64%),
+    radial-gradient(1000px 760px at 50% 108%, var(--aurora-teal), transparent 62%),
+    linear-gradient(115deg, rgba(214, 222, 238, 0.05) 0%, transparent 26%),
+    linear-gradient(180deg, #0b0c11 0%, #06070a 46%, #07080c 100%);
+}
+
+/* ── Liquid Glass 材质 ───────────────────────────────────── */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-stroke);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    0 18px 44px -22px rgba(0, 0, 0, 0.85);
+}
+/* 精细高光描边：顶部钛银高光向下衰减 */
+.glass-sheen {
+  position: relative;
+}
+.glass-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--titan-sheen);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* 顶部导航条：regular 玻璃 */
+.glass-bar {
+  background: rgba(10, 11, 15, 0.62);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+/* 胶囊式液态玻璃按钮：悬停上移、按压回弹 */
+.glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 10px 26px -12px rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    transform 220ms var(--ios-ease),
+    box-shadow 220ms var(--ios-ease),
+    background-color 220ms var(--ios-ease),
+    opacity 180ms linear;
+  will-change: transform;
+}
+.glass-pill:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 16px 32px -14px rgba(0, 0, 0, 0.78);
+}
+.glass-pill:active {
+  transform: scale(0.97);
+}
+.glass-pill:disabled {
+  opacity: 0.45;
+  transform: none;
+}
+.glass-pill--primary {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(135deg, rgba(88, 120, 255, 0.88), rgba(146, 92, 255, 0.74) 52%, rgba(64, 186, 220, 0.76));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 14px 30px -14px rgba(70, 90, 255, 0.55);
+  color: #fff;
+}
+.glass-pill--sm {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+/* 钛银渐变标题 */
+.glass-title {
+  color: inherit;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .glass-title {
+    background: var(--titan-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+/* 半透明渐变数据块（进度 / 柱 / 面积） */
+.glass-chart-a {
+  background: linear-gradient(180deg, rgba(91, 140, 255, 0.42), rgba(91, 140, 255, 0.05));
+}
+.glass-chart-b {
+  background: linear-gradient(180deg, rgba(167, 139, 250, 0.38), rgba(167, 139, 250, 0.05));
+}
+.glass-chart-c {
+  background: linear-gradient(180deg, rgba(76, 201, 224, 0.36), rgba(76, 201, 224, 0.05));
 }
 
 /* ── 全局交互基线（对齐 WCAG 2.2 AA / APG） ────────────────── */
@@ -150,7 +292,7 @@ button:disabled,
   opacity: 0.45;
 }
 ::selection {
-  background: rgba(10, 132, 255, 0.35);
+  background: rgba(91, 140, 255, 0.4);
   color: #fff;
 }
 input,
@@ -205,7 +347,7 @@ input:-webkit-autofill:focus {
 
 /* ── 基础组件：大标题 ─────────────────────────────────────── */
 .ios-screen {
-  background: var(--ios-bg);
+  background: transparent;
   color: var(--ios-label);
   font-family: var(--font-apple);
 }
@@ -251,20 +393,45 @@ input:-webkit-autofill:focus {
   gap: 12px;
 }
 .ios-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 72px;
   padding: 12px 14px;
-  background: var(--ios-card);
-  border: 0.5px solid var(--ios-separator);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.028));
+  border: 1px solid var(--glass-stroke);
   border-radius: var(--ios-radius-list);
   text-decoration: none;
   color: var(--ios-label);
-  transition: background-color 200ms var(--ios-ease);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 18px 40px -22px rgba(0, 0, 0, 0.85);
+  transition:
+    background-color 200ms var(--ios-ease),
+    transform 220ms var(--ios-ease),
+    box-shadow 220ms var(--ios-ease);
+}
+.ios-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: var(--titan-sheen);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
 }
 .ios-row:hover {
-  background: var(--ios-card-2);
+  background: rgba(255, 255, 255, 0.09);
+  transform: translateY(-1px);
+}
+.ios-row:active {
+  transform: scale(0.99);
 }
 .ios-row:focus-visible {
   outline: 2px solid var(--ios-blue);
@@ -308,12 +475,12 @@ input:-webkit-autofill:focus {
   font-weight: 600;
   line-height: 1;
 }
-.ios-icon-blue   { background: rgba(10, 132, 255, 0.18);  color: var(--ios-blue); }
-.ios-icon-teal   { background: rgba(64, 200, 224, 0.18);  color: var(--ios-teal); }
-.ios-icon-orange { background: rgba(255, 159, 10, 0.18);  color: var(--ios-orange); }
-.ios-icon-purple { background: rgba(191, 90, 242, 0.18);  color: var(--ios-purple); }
-.ios-icon-pink   { background: rgba(255, 55, 95, 0.18);   color: var(--ios-pink); }
-.ios-icon-green  { background: rgba(48, 209, 88, 0.18);   color: var(--ios-green); }
+.ios-icon-blue   { background: rgba(91, 140, 255, 0.2);  color: var(--ios-blue); }
+.ios-icon-teal   { background: rgba(76, 201, 224, 0.2);  color: var(--ios-teal); }
+.ios-icon-orange { background: rgba(255, 159, 10, 0.2);  color: var(--ios-orange); }
+.ios-icon-purple { background: rgba(167, 139, 250, 0.22); color: var(--ios-purple); }
+.ios-icon-pink   { background: rgba(255, 92, 122, 0.2);   color: var(--ios-pink); }
+.ios-icon-green  { background: rgba(48, 209, 88, 0.2);   color: var(--ios-green); }
 
 .ios-footer {
   padding: 20px 0 24px;

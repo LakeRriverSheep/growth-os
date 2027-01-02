@@ -89,7 +89,7 @@ export default function MealLogView({
   const pendingFiles = useRef<File[]>([]);
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-transparent text-zinc-100">
       <PageHeader
         title="饮食"
         sub="三餐记录 · 每周回顾"
@@ -519,7 +519,7 @@ function MealEditor({
         aria-modal="true"
         aria-labelledby="meal-editor-title"
         tabIndex={-1}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-zinc-800 bg-zinc-950 p-5 outline-none sm:rounded-2xl"
+        className="glass glass-sheen max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[26px] p-5 outline-none sm:rounded-[26px]"
         onClick={(e) => e.stopPropagation()}
         onDragOver={(e) => {
           e.preventDefault();

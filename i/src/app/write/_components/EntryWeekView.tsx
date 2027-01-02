@@ -75,7 +75,7 @@ export default function EntryWeekView({
   const isThisWeek = monday === mondayOf(today);
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex h-[100dvh] flex-col bg-transparent text-zinc-100">
       <PageHeader
         title="规划反思"
         sub="每天写一点 · 每周回顾"

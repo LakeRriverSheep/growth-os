@@ -27,7 +27,7 @@ const NAV = [
 ];
 
 const inputCls =
-  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#0a84ff]";
+  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[14px] leading-6 text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-[#5b8cff]";
 const addBtn =
   "inline-flex min-h-10 items-center rounded-full border border-dashed border-white/20 px-4 py-1.5 text-[13px] text-zinc-300 transition-colors hover:border-white/40 hover:text-zinc-100";
 const delBtn =
@@ -60,7 +60,7 @@ function Section({
       id={id}
       // 手机端每个身份维度是一张占满内容宽的横滑模块（px-5 左右各 20px → 100vw-2.5rem），
       // snap-start 把它完整吸附到左边；≥sm 恢复原来的纵向堆叠与自动宽度。
-      className="w-[calc(100vw-2.5rem)] shrink-0 snap-start scroll-mt-20 rounded-[28px] border border-white/[0.07] bg-[#1c1c1e] p-6 sm:w-auto sm:p-8"
+      className="glass glass-sheen w-[calc(100vw-2.5rem)] shrink-0 snap-start scroll-mt-20 rounded-[26px] p-6 sm:w-auto sm:p-8"
     >
       <div className="mb-5 flex items-baseline gap-3">
         <span className="w-5 shrink-0 text-[11px] font-semibold tabular-nums text-zinc-500">
@@ -511,7 +511,7 @@ export default function IdentityView() {
 
   return (
     <div
-      className="relative min-h-[100dvh] bg-black text-zinc-100"
+      className="relative min-h-[100dvh] bg-transparent text-zinc-100"
       style={{
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif',
@@ -540,7 +540,7 @@ export default function IdentityView() {
           className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
           style={{
             background:
-              "radial-gradient(58% 62% at 50% 0%, rgba(10,132,255,0.24), transparent 72%)",
+              "radial-gradient(58% 62% at 50% 0%, rgba(91,140,255,0.24), transparent 72%)",
           }}
         />
         <div className="relative mx-auto max-w-6xl px-5 pb-10 pt-8 sm:pb-14 sm:pt-16">
@@ -574,7 +574,7 @@ export default function IdentityView() {
                     onClick={save}
                     disabled={saving}
                     aria-busy={saving}
-                    className="inline-flex min-h-11 items-center rounded-full bg-[#0a84ff] px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                    className="glass-pill glass-pill--primary glass-pill--sm"
                   >
                     {saving ? "保存中…" : "保存"}
                   </button>
@@ -606,7 +606,7 @@ export default function IdentityView() {
               )}
             </div>
           </div>
-          <h1 className="mt-1 text-[54px] font-semibold leading-none tracking-[-0.045em] text-white sm:text-[76px]">
+          <h1 className="glass-title mt-1 text-[54px] font-semibold leading-none tracking-[-0.045em] text-white sm:text-[76px]">
             我
           </h1>
           {editing ? (
@@ -655,7 +655,7 @@ export default function IdentityView() {
               aria-current={i === moduleIdx ? "true" : undefined}
               className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] transition-colors ${
                 i === moduleIdx
-                  ? "bg-[#0a84ff]/20 font-medium text-[#409cff]"
+                  ? "bg-[#5b8cff]/20 font-medium text-[#8fb4ff]"
                   : "bg-white/[0.06] text-zinc-400 hover:text-zinc-200"
               }`}
             >
@@ -820,7 +820,7 @@ export default function IdentityView() {
                   {data.reminders.map((r, i) => (
                     <li
                       key={i}
-                      className="rounded-2xl bg-[#0a84ff]/[0.12] px-4 py-2.5 text-[14px] leading-6 text-[#64b5ff]"
+                      className="rounded-2xl bg-[#5b8cff]/[0.12] px-4 py-2.5 text-[14px] leading-6 text-[#8fb4ff]"
                     >
                       {r}
                     </li>
@@ -879,7 +879,7 @@ export default function IdentityView() {
                     key={i}
                     className="border-t border-white/[0.07] pt-5 first:border-0 first:pt-0"
                   >
-                    <h3 className="text-[13px] font-semibold text-[#0a84ff]">{n.title}</h3>
+                    <h3 className="text-[13px] font-semibold text-[#5b8cff]">{n.title}</h3>
                     <p className="mt-1.5 text-[14px] leading-7 text-zinc-300">{n.text}</p>
                   </div>
                 ))}
